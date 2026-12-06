@@ -3,23 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Кто сказал?</title>
 </head>
-<body>
+<body data-game="whosaid" data-scene="meadow">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
       <button class="game__speak" id="say" aria-label="Повторить звук">🔊</button>
     </div>
-    <h1 class="game__task">Кто сказал?</h1>
+    <h1 class="game__task" id="task">Кто сказал?</h1>
     <div class="game__stage">
       <div class="whosaid-row" id="row"></div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     // тот же зверинец, что в «Звуках»
     const ANIMALS = [
@@ -44,16 +48,15 @@
     let round = 0;
     let busy = false; // пока идёт переход между раундами — клики не считаются
     let answer = null;
-    let currentAudio = null;
 
     const rowEl = document.getElementById('row');
+    const taskEl = document.getElementById('task');
 
+    // Звук зверя; пока он играет, заголовок «прислушивается» — видно, когда слушать
     function playWav(file) {
       if (!Settings.soundOn()) return;
-      if (currentAudio) currentAudio.pause();
-      const audio = new Audio(`../../assets/sounds/${file}.wav`);
-      currentAudio = audio;
-      audio.play().catch(() => {});
+      taskEl.classList.add('is-listening');
+      playSeq(`../../assets/sounds/${file}.wav`, () => taskEl.classList.remove('is-listening'), 8000);
     }
 
     document.getElementById('say').addEventListener('click', () => {
@@ -71,12 +74,13 @@
       picks.forEach((a) => {
         const b = document.createElement('button');
         b.className = 'animal';
-        b.innerHTML = `${a.e}<small>${a.name}</small>`;
+        b.innerHTML = `<span class="animal__e">${a.e}</span><small>${a.name}</small>`;
         b.addEventListener('click', () => {
           if (busy) return;
           if (a === answer) {
             busy = true;
             playSound('success');
+            reward(b);
             speak(a.name);
             round++;
             setTimeout(() => {
@@ -90,14 +94,19 @@
         });
         rowEl.appendChild(b);
       });
+      Anim.pop(rowEl.children, { stagger: 0.1 });
     }
 
     function restart() {
       round = 0;
+      Rounds.show(ROUNDS);
       startRound();
     }
 
-    showStart({ emoji: '🎧', label: '▶ Слушать', onStart: startRound });
+    Rounds.show(ROUNDS); // шкала звёзд: гнездо на каждый раунд
+
+    // Музыки здесь нет: нужно слышать, кто сказал.
+    showStart({ emoji: '🎧', title: 'Кто сказал?', label: '▶ Слушать', music: false, onStart: startRound });
   </script>
 </body>
 </html>

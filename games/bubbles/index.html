@@ -3,31 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Пузыри</title>
 </head>
-<body>
+<body data-game="bubbles" data-scene="sky">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint" id="score">🫧 0/10</div>
     </div>
+    <h1 class="game__task">Лопай пузырьки</h1>
     <div class="game__stage">
       <div class="bub-field" id="field"></div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     const GOAL = 10;
-    const MAX_ON_SCREEN = 7;
+    const MAX_ON_SCREEN = 10;
+    // Оттенки пузырей и то, что может спрятаться внутри
+    const HUES = [196, 215, 275, 320, 45, 150];
+    const PRIZES = ['⭐', '🐟', '🌙', '🦋', '🐞', '🍓'];
     let popped = 0;
     let timer = null;
     let finished = false;
 
     const field = document.getElementById('field');
-    const score = document.getElementById('score');
 
     // эффект лопания: расходящееся кольцо + брызги
     function burst(b) {
@@ -56,16 +62,42 @@
       }
     }
 
-    function spawn() {
+    // Сюрприз из пузыря вылетает вверх и тает
+    function prizeFly(emoji, b) {
+      const r = b.getBoundingClientRect();
+      const fr = field.getBoundingClientRect();
+      const p = document.createElement('i');
+      p.className = 'bub-prize';
+      p.textContent = emoji;
+      p.style.left = r.left - fr.left + r.width / 2 + 'px';
+      p.style.top = r.top - fr.top + r.height / 2 + 'px';
+      field.appendChild(p);
+      setTimeout(() => p.remove(), 1000);
+    }
+
+    // ahead — на сколько секунд «продвинуть» пузырь по пути: так в начале
+    // игры пузыри уже летят по экрану, а не выстраиваются у нижнего края
+    function spawn(ahead = 0) {
       const alive = field.querySelectorAll('.bub:not(.bub--pop)').length;
       if (finished || alive >= MAX_ON_SCREEN) return;
       const b = document.createElement('button');
       b.className = 'bub';
-      const size = 56 + Math.random() * 88;
+      const size = 60 + Math.random() * 84;
+      const dur = 4 + Math.random() * 3;
       b.style.width = b.style.height = size + 'px';
-      b.style.left = 2 + Math.random() * 86 + 'vw';
-      b.style.setProperty('--dur', 5 + Math.random() * 4 + 's');
+      b.style.fontSize = size + 'px';
+      b.style.left = Math.random() * Math.max(0, field.clientWidth - size) + 'px';
+      b.style.setProperty('--dur', dur + 's');
       b.style.setProperty('--wob', Math.random() * 36 - 18 + 'px');
+      b.style.setProperty('--h', HUES[Math.floor(Math.random() * HUES.length)]);
+      if (ahead) b.style.animationDelay = -ahead + 's';
+      // в трети пузырей спрятан сюрприз
+      if (Math.random() < 0.34) {
+        const prize = document.createElement('span');
+        prize.className = 'bub__prize';
+        prize.textContent = PRIZES[Math.floor(Math.random() * PRIZES.length)];
+        b.appendChild(prize);
+      }
       b.setAttribute('aria-label', 'пузырь');
       field.appendChild(b);
       // улетел наверх — убираем
@@ -74,34 +106,33 @@
       });
       b.addEventListener('pointerdown', () => {
         if (finished || b.classList.contains('bub--pop')) return;
+        const prize = b.querySelector('.bub__prize');
         b.classList.add('bub--pop');
         burst(b);
         playSound('pop');
+        Rounds.next(b);
+        if (prize) prizeFly(prize.textContent, b);
         popped++;
-        score.textContent = `🫧 ${popped}/${GOAL}`;
-        setTimeout(() => b.remove(), 260);
         if (popped === GOAL) {
           finished = true;
           clearInterval(timer);
-          setTimeout(() => showWin({ onAgain: reset }), 500);
+          setTimeout(() => showWin({ onAgain: start }), 600);
         }
       });
     }
 
-    function reset() {
+    function start() {
       popped = 0;
       finished = false;
-      score.textContent = `🫧 0/${GOAL}`;
+      Rounds.show(GOAL); // звезда за каждый лопнувший пузырь
       field.innerHTML = '';
+      clearInterval(timer);
+      // первые пузыри — сразу в полёте
+      [0.4, 0.9, 1.4, 1.9].forEach((ahead, i) => setTimeout(() => spawn(ahead), i * 120));
+      timer = setInterval(() => spawn(), 600);
     }
 
-    function start() {
-      reset();
-      timer = setInterval(spawn, 800);
-      spawn();
-    }
-
-    showStart({ emoji: '🫧', label: '▶ Лопать', onStart: () => { speak('Лопай пузырьки'); start(); } });
+    showStart({ emoji: '🫧', title: 'Пузыри', label: '▶ Лопать', onStart: () => { speak('Лопай пузырьки'); start(); } });
   </script>
 </body>
 </html>

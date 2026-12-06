@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Лабиринт</title>
 </head>
-<body>
+<body data-game="maze" data-scene="night">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint" id="hint">Мышка → сыр 1/3</div>
     </div>
     <h1 class="game__task">Проведи мышку к сыру</h1>
     <div class="game__stage">
@@ -21,7 +22,9 @@
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     // Стены — отрезки в координатах 0..1 (x1,y1,x2,y2)
     const MAZES = [
@@ -29,11 +32,11 @@
         walls: [[0, 0.35, 0.65, 0.35], [0.35, 0.65, 1, 0.65]] },
       { start: [0.12, 0.12], goal: [0.88, 0.88],
         walls: [[0, 0.3, 0.7, 0.3], [0.3, 0.55, 1, 0.55], [0, 0.8, 0.6, 0.8]] },
-      // спираль: сыр в центре
-      { start: [0.1, 0.1], goal: [0.5, 0.5],
+      // спираль: сыр в глубине. Проходы не уже 0.09 поля — ведём пальцем, а не мышкой
+      { start: [0.11, 0.11], goal: [0.64, 0.62],
         walls: [
-          [0.28, 0.02, 0.28, 0.82], [0.28, 0.82, 0.82, 0.82],
-          [0.82, 0.82, 0.82, 0.28], [0.82, 0.28, 0.46, 0.28], [0.46, 0.28, 0.46, 0.6],
+          [0.25, 0, 0.25, 0.8], [0.25, 0.8, 0.8, 0.8],
+          [0.8, 0.8, 0.8, 0.25], [0.8, 0.25, 0.5, 0.25], [0.5, 0.25, 0.5, 0.55],
         ] },
     ];
     const BALL = 0.055;   // радиус мышки
@@ -43,14 +46,16 @@
     let round = 0;
     let pos = [];
     let done = false;
+    let facing = 1;         // куда смотрит мышка: 1 влево, -1 вправо (эмодзи нарисован влево)
+    let trail = [];         // последние точки пути — след
+    let ground = null;      // заранее нарисованная лужайка
+    let S = 0;              // размер холста в CSS-пикселях
+    let clock = 0;          // секунды для покачивания сыра
+
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
-    const hint = document.getElementById('hint');
-    let S = 0; // размер холста в CSS-пикселях
 
-    function maze() {
-      return MAZES[round];
-    }
+    const maze = () => MAZES[round];
 
     function fit() {
       const r = cv.getBoundingClientRect();
@@ -60,33 +65,138 @@
       cv.width = Math.round(r.width * dpr);
       cv.height = Math.round(r.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ground = null; // трава нарисована под старый размер — пересоберём
       draw();
     }
 
-    function draw() {
-      const m = maze();
-      ctx.clearRect(0, 0, S, S);
-      // сыр
-      emoji('🧀', m.goal[0], m.goal[1], 0.14);
-      // стены
-      ctx.strokeStyle = '#c9ab7e';
-      ctx.lineWidth = WALL_W * S;
-      ctx.lineCap = 'round';
-      m.walls.forEach(([x1, y1, x2, y2]) => {
-        ctx.beginPath();
-        ctx.moveTo(x1 * S, y1 * S);
-        ctx.lineTo(x2 * S, y2 * S);
-        ctx.stroke();
-      });
-      // мышка
-      emoji('🐭', pos[0], pos[1], 0.12);
+    // «Случайность» с заданным зерном: травинки не мигают от кадра к кадру
+    function seeded(seed) {
+      return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     }
 
-    function emoji(ch, x, y, size) {
+    // Ночная лужайка: травинки и светящиеся цветочки. Рисуется один раз на лабиринт.
+    function makeGround() {
+      const c = document.createElement('canvas');
+      c.width = cv.width;
+      c.height = cv.height;
+      const g = c.getContext('2d');
+      g.scale(c.width / S, c.width / S);
+      const grad = g.createLinearGradient(0, 0, 0, S);
+      grad.addColorStop(0, '#5cab7c');
+      grad.addColorStop(1, '#4d9c70');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, S, S);
+      const rnd = seeded(11 + round * 131);
+      g.lineCap = 'round';
+      g.lineWidth = 1.6;
+      for (let i = 0; i < 240; i++) {
+        const x = rnd() * S;
+        const y = rnd() * S;
+        g.strokeStyle = rnd() < 0.5 ? '#4a9468' : '#6fbd8e';
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (rnd() - 0.5) * 5, y - (4 + rnd() * 6));
+        g.stroke();
+      }
+      const PETALS = ['#fff6c9', '#ffd6e8', '#dbe9ff'];
+      for (let i = 0; i < 12; i++) {
+        const x = rnd() * S;
+        const y = rnd() * S;
+        const r = 1.7 + rnd() * 1.2;
+        g.fillStyle = PETALS[i % 3];
+        for (let k = 0; k < 5; k++) {
+          const a = (k * Math.PI * 2) / 5;
+          g.beginPath();
+          g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.8, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#ffb344';
+        g.beginPath();
+        g.arc(x, y, r * 0.7, 0, Math.PI * 2);
+        g.fill();
+      }
+      return c;
+    }
+
+    function emoji(ch, x, y, size, flip) {
+      ctx.save();
       ctx.font = Math.round(size * S) + 'px serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(ch, x * S, y * S + S * 0.005);
+      ctx.translate(x * S, y * S);
+      if (flip) ctx.scale(-1, 1);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    }
+
+    // Стены-живая изгородь: тень, тёмный низ, светлая макушка, листья по краям
+    function drawWalls(m) {
+      const w = WALL_W * S;
+      m.walls.forEach(([x1, y1, x2, y2]) => {
+        const ax = x1 * S;
+        const ay = y1 * S;
+        const bx = x2 * S;
+        const by = y2 * S;
+        const line = (color, width, dy) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ax, ay + dy);
+          ctx.lineTo(bx, by + dy);
+          ctx.stroke();
+        };
+        line('rgba(15, 35, 25, 0.35)', w, w * 0.16);
+        line('#2c6e4d', w, 0);
+        line('#63b883', w * 0.5, -w * 0.12);
+        const len = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = -(by - ay) / len;
+        const ny = (bx - ax) / len;
+        const count = Math.max(1, Math.round(len / (w * 0.42)));
+        ctx.fillStyle = '#3f8c5c';
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          const side = i % 2 ? 1 : -1;
+          ctx.beginPath();
+          ctx.arc(ax + (bx - ax) * t + nx * side * w * 0.42, ay + (by - ay) * t + ny * side * w * 0.42, w * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    // Норка, у входа которой покачивается сыр
+    function drawGoal(m) {
+      const x = m.goal[0] * S;
+      const y = m.goal[1] * S;
+      ctx.fillStyle = '#8a6a48';
+      ctx.beginPath();
+      ctx.ellipse(x, y + S * 0.05, S * 0.135, S * 0.062, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b1d12';
+      ctx.beginPath();
+      ctx.ellipse(x, y + S * 0.046, S * 0.104, S * 0.045, 0, 0, Math.PI * 2);
+      ctx.fill();
+      emoji('🧀', m.goal[0], m.goal[1] - 0.028 + Math.sin(clock * 3) * 0.007, 0.14);
+    }
+
+    function draw() {
+      if (!S) return;
+      const m = maze();
+      if (!ground) ground = makeGround();
+      ctx.clearRect(0, 0, S, S);
+      ctx.drawImage(ground, 0, 0, S, S);
+
+      // след: точки позади мышки, бледнеют к хвосту
+      trail.forEach(([x, y], i) => {
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + (i / trail.length) * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(x * S, y * S, S * 0.012, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      drawWalls(m);
+      drawGoal(m);
+      if (pos.length) emoji('🐁', pos[0], pos[1], 0.15, facing < 0);
     }
 
     // расстояние от точки до отрезка (в нормированных координатах)
@@ -105,7 +215,9 @@
     function startMaze() {
       done = false;
       pos = [...maze().start];
-      hint.textContent = `Мышка → сыр ${round + 1}/${MAZES.length}`;
+      trail = [];
+      facing = 1;
+      ground = null;
       draw();
     }
 
@@ -121,17 +233,31 @@
         const step = Math.min(0.012, d);
         const next = [pos[0] + (dx / d) * step, pos[1] + (dy / d) * step];
         if (!clear(next)) break; // упёрлись в стену — стоим
+        if (Math.abs(dx) > 0.002) facing = dx > 0 ? -1 : 1;
         pos = next;
+      }
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(last[0] - pos[0], last[1] - pos[1]) > 0.022) {
+        trail.push([...pos]);
+        if (trail.length > 16) trail.shift();
       }
       draw();
       if (Math.hypot(pos[0] - maze().goal[0], pos[1] - maze().goal[1]) < GOAL_R) {
         done = true;
         playSound('success');
-        round++;
+        // сыр найден: искры у норки и звезда в шкалу
+        const r = cv.getBoundingClientRect();
+        FX.sparks(r.left + maze().goal[0] * r.width, r.top + maze().goal[1] * r.height, 16);
+        Rounds.next(cv);
+        // номер лабиринта меняем только когда пора рисовать следующий:
+        // всё это время холст перерисовывается (сыр покачивается)
         setTimeout(() => {
-          round >= MAZES.length
-            ? showWin({ onAgain: restart })
-            : startMaze();
+          if (round + 1 >= MAZES.length) {
+            showWin({ onAgain: restart });
+            return;
+          }
+          round++;
+          startMaze();
         }, 900);
       }
     }
@@ -157,12 +283,29 @@
 
     function restart() {
       round = 0;
+      Rounds.show(MAZES.length);
       startMaze();
     }
 
-    window.addEventListener('resize', fit);
-    showStart({ emoji: '🐭', label: '▶ Играть', onStart: () => { speak('Проведи мышку к сыру'); startMaze(); } });
+    // сыр покачивается — перерисовываем лабиринт ~30 раз в секунду, пока вкладка видима
+    let lastT = 0;
+    let acc = 0;
+    function loop(t) {
+      acc += Math.min(0.1, (t - lastT) / 1000);
+      lastT = t;
+      if (acc > 1 / 30) {
+        clock += acc;
+        acc = 0;
+        if (!document.hidden) draw();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    Rounds.show(MAZES.length); // звезда за каждый лабиринт
+    showStart({ emoji: '🐭', title: 'Лабиринт', label: '▶ Играть',
+      onStart: () => { speak('Проведи мышку к сыру'); startMaze(); } });
     requestAnimationFrame(fit);
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>

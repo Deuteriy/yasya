@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Пазл</title>
 </head>
-<body>
+<body data-game="puzzle" data-scene="room">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint" id="hint">Собери картинку</div>
     </div>
     <div class="game__stage">
       <div class="pz-wrap" id="wrap">
@@ -24,7 +25,9 @@
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     const PICS = ['🦆', '🐠', '🍎', '🌻', '🚗', '🐻', '🦋', '🍓', '🐶', '🍊'];
     const SIZES = [2, 2, 3]; // три раунда: два простых, один сложнее
@@ -34,7 +37,6 @@
     const board = document.getElementById('board');
     const tray = document.getElementById('tray');
     const sample = document.getElementById('sample');
-    const hint = document.getElementById('hint');
     const wrap = document.getElementById('wrap');
 
     // Рисуем эмодзи на canvas и получаем картинку — её режем на части
@@ -54,7 +56,7 @@
       const url = makePicURL(pics.pop());
       board.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
       wrap.style.setProperty('--pz', N === 2 ? 'min(24vmin, 150px)' : 'min(18vmin, 115px)');
-      hint.textContent = `Собери картинку ${round + 1}/${SIZES.length}`;
+
       sample.style.backgroundImage = `url(${url})`;
 
       board.innerHTML = '';
@@ -89,13 +91,30 @@
               playSound('fail');
               return;
             }
-            // правильная клетка: деталь встаёт навсегда
+            // правильная клетка: деталь встаёт навсегда — остаётся под пальцем
+            // и плавно въезжает в отверстие
             playSound('pop');
+            const was = piece.getBoundingClientRect();
             piece.classList.add('is-placed');
             target.appendChild(piece);
+            const cell = target.getBoundingClientRect();
+            piece.style.transition = 'none';
+            piece.style.transform =
+              `translate(${was.left + was.width / 2 - cell.left - cell.width / 2}px,` +
+              `${was.top + was.height / 2 - cell.top - cell.height / 2}px) scale(1.08)`;
+            requestAnimationFrame(() => {
+              piece.style.transition = 'transform .22s ease-out';
+              piece.style.transform = '';
+            });
+            setTimeout(() => {
+              piece.style.transition = '';
+              const r = piece.getBoundingClientRect();
+              FX.sparks(r.left + r.width / 2, r.top + r.height / 2, 8);
+            }, 230);
             placed++;
             if (placed === N * N) {
               playSound('success');
+              Rounds.next(board);
               round++;
               setTimeout(() => {
                 round >= SIZES.length
@@ -103,19 +122,22 @@
                   : startRound();
               }, 900);
             }
+            return true; // деталь мы забрали — на место в лотке её не возвращаем
           },
         });
         tray.appendChild(piece);
       });
+      Anim.pop(tray.children, { stagger: 0.06 });
     }
 
     function restart() {
       round = 0;
       pics = shuffle(PICS).slice(0, SIZES.length);
+      Rounds.show(SIZES.length); // звезда за каждую собранную картинку
       startRound();
     }
 
-    showStart({ emoji: '🧩', label: '▶ Собирать', onStart: () => { pics = pics.length ? pics : shuffle(PICS).slice(0, SIZES.length); startRound(); } });
+    showStart({ emoji: '🧩', title: 'Пазл', label: '▶ Собирать', onStart: restart });
   </script>
 </body>
 </html>

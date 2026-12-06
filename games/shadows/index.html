@@ -3,26 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Тени</title>
 </head>
-<body>
+<body data-game="shadows" data-scene="meadow">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
       <button class="game__speak" id="say" aria-label="Повторить">🔊</button>
     </div>
-    <h1 class="game__task" id="task">Найди такую же</h1>
+    <h1 class="game__task">Найди такую же</h1>
     <div class="game__stage">
       <div class="shadow-wrap">
         <div class="shadow-card"><span id="sil"></span></div>
-        <div class="options" id="opts"></div>
+        <div class="options options--free" id="opts"></div>
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     // эмодзи с сильно разными силуэтами — иначе ребёнку не различить
     const ITEMS = ['🍎', '🍌', '🍇', '🍓', '🐞', '🐟', '🐸', '🦋', '🌻', '🚗', '✈️', '🚀', '🐻', '🦆'];
@@ -46,7 +50,7 @@
       opts.innerHTML = '';
       shuffle(picks).forEach((item) => {
         const b = document.createElement('button');
-        b.className = 'opt';
+        b.className = 'obj';
         b.textContent = item;
         b.setAttribute('aria-label', 'вариант');
         b.addEventListener('click', () => {
@@ -54,6 +58,7 @@
           if (item === target) {
             busy = true;
             playSound('success');
+            reward(b);
             round++;
             setTimeout(() => {
               round >= ROUNDS ? showWin({ onAgain: restart }) : startRound();
@@ -66,15 +71,19 @@
         });
         opts.appendChild(b);
       });
+      Anim.pop(opts.children, { stagger: 0.1 });
     }
 
     function restart() {
       round = 0;
+      Rounds.show(ROUNDS);
       startRound();
     }
 
+    Rounds.show(ROUNDS); // шкала звёзд: гнездо на каждый раунд
+
     // старт по кнопке: её нажатие разблокирует озвучку на iOS
-    showStart({ emoji: '🌓', label: '▶ Играть', onStart: startRound });
+    showStart({ emoji: '🌓', title: 'Тени', label: '▶ Играть', onStart: startRound });
   </script>
 </body>
 </html>

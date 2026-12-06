@@ -3,29 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Повтори</title>
 </head>
-<body>
+<body data-game="simon" data-scene="pond">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint" id="hint">Уровень 1/5</div>
     </div>
+    <h1 class="game__task" id="hint">Смотри…</h1>
     <div class="game__stage">
       <div class="simon" id="simon"></div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
-    // Четыре площадки, у каждой своя нота; повтори мелодию за планшетом
+    // Четыре зверёнка на кувшинках, у каждого своя нота; повтори мелодию за планшетом.
+    // Зверёнок — опора для памяти: запомнить «лягушка — кот» проще, чем «зелёный — красный».
     const PADS = [
-      { freq: 261.63, grad: 'linear-gradient(165deg,#a5e8a0,#4cbb6b)' }, // до
-      { freq: 329.63, grad: 'linear-gradient(165deg,#ffb0a0,#ff6f5e)' }, // ми
-      { freq: 392.0,  grad: 'linear-gradient(165deg,#ffe08a,#ffb14d)' }, // соль
-      { freq: 523.25, grad: 'linear-gradient(165deg,#bfe0ff,#54a8ff)' }, // до²
+      { freq: 261.63, e: '🐸', grad: 'linear-gradient(165deg,#a5e8a0,#4cbb6b)' }, // до
+      { freq: 329.63, e: '🐱', grad: 'linear-gradient(165deg,#ffb0a0,#ff6f5e)' }, // ми
+      { freq: 392.0,  e: '🐶', grad: 'linear-gradient(165deg,#ffe08a,#ffb14d)' }, // соль
+      { freq: 523.25, e: '🐦', grad: 'linear-gradient(165deg,#bfe0ff,#54a8ff)' }, // до²
     ];
     const MAX_LEVEL = 5;
     let seq = [];
@@ -57,8 +62,10 @@
       } catch {}
     }
 
+    // Зверёнок подпрыгивает и площадка светится
     function flash(i, ms = 380) {
       padEls[i].classList.add('lit');
+      Anim.jump(padEls[i].querySelector('.simon__animal'), 18);
       setTimeout(() => padEls[i].classList.remove('lit'), ms);
     }
 
@@ -75,7 +82,7 @@
       }
       canInput = true;
       pos = 0;
-      hint.textContent = `Уровень ${level}/${MAX_LEVEL} — твой ход!`;
+      hint.textContent = 'Твой ход!';
     }
 
     function tap(i) {
@@ -85,11 +92,14 @@
       if (i === seq[pos]) {
         pos++;
         if (pos === seq.length) {
-          // уровень пройден
+          // уровень пройден: все зверята радуются по очереди
           canInput = false;
           playSound('success');
+          hint.textContent = 'Молодец!';
+          Rounds.next(padEls[i]);
+          padEls.forEach((p, k) => setTimeout(() => Anim.jump(p.querySelector('.simon__animal'), 22), k * 80));
           if (level >= MAX_LEVEL) {
-            setTimeout(() => showWin({ onAgain: restart }), 700);
+            setTimeout(() => showWin({ onAgain: restart }), 900);
             return;
           }
           level++;
@@ -100,6 +110,8 @@
         // без проигрыша: мягко показываем последовательность ещё раз
         canInput = false;
         playSound('fail');
+        padEls[i].classList.add('shake');
+        setTimeout(() => padEls[i].classList.remove('shake'), 450);
         speak('Попробуй ещё');
         setTimeout(showSeq, 1300);
       }
@@ -108,6 +120,7 @@
     function restart() {
       level = 1;
       seq = [Math.floor(Math.random() * 4)];
+      Rounds.show(MAX_LEVEL); // звезда за каждый уровень
       showSeq();
     }
 
@@ -116,14 +129,19 @@
       b.className = 'simon__pad';
       b.style.background = p.grad;
       b.setAttribute('aria-label', 'кнопка');
+      b.innerHTML = `<span class="simon__animal">${p.e}</span>`;
       b.addEventListener('pointerdown', () => tap(i));
       simon.appendChild(b);
       padEls.push(b);
     });
+    Rounds.show(MAX_LEVEL);
 
+    // Музыки здесь нет: нужно слышать ноты.
     showStart({
       emoji: '🔔',
+      title: 'Повтори',
       label: '▶ Играть',
+      music: false,
       onStart: () => {
         speak('Повтори за мной');
         level = 1;

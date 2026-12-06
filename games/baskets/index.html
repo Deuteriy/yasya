@@ -3,33 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Корзины</title>
 </head>
-<body>
+<body data-game="baskets" data-scene="garden">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint" id="hint">Раунд 1/2</div>
     </div>
     <h1 class="game__task">Разложи по корзинкам</h1>
     <div class="game__stage">
       <div class="baskets-wrap">
         <div class="items-row" id="items"></div>
         <div class="baskets-row">
-          <div class="basket drop-target" data-cat="fruit">
-            <span class="basket__emoji">🧺</span><small>Фрукты</small>
+          <div class="basket drop-target basket--fruit" data-cat="fruit">
+            <span class="basket__icon" aria-hidden="true">🍎</span>
+            <div class="basket__pile"></div>
+            <small>Фрукты</small>
           </div>
-          <div class="basket drop-target" data-cat="veg">
-            <span class="basket__emoji">🧺</span><small>Овощи</small>
+          <div class="basket drop-target basket--veg" data-cat="veg">
+            <span class="basket__icon" aria-hidden="true">🥕</span>
+            <div class="basket__pile"></div>
+            <small>Овощи</small>
           </div>
         </div>
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     const FRUITS = ['🍎', '🍌', '🍐', '🍊', '🍓', '🍇'];
     const VEG = ['🥕', '🍅', '🥒', '🌽', '🥔', '🥦'];
@@ -37,10 +44,8 @@
     let round = 0;
 
     const itemsEl = document.getElementById('items');
-    const hint = document.getElementById('hint');
 
     function startRound() {
-      hint.textContent = `Раунд ${round + 1}/${ROUNDS}`;
       // 3 фрукта + 2 овоща, перемешать
       const batch = shuffle([
         ...shuffle(FRUITS).slice(0, 3).map((e) => ({ e, cat: 'fruit' })),
@@ -55,19 +60,20 @@
         el.textContent = item.e;
         el.setAttribute('aria-label', 'предмет');
         makeDraggable(el, {
-          onDrop: (target) => {
+          onDrop: (target, el) => {
             if (!target) return; // бросили мимо — молча вернёмся
             if (target.dataset.cat !== item.cat) {
               playSound('fail');
               return;
             }
             playSound('pop');
+            dropInto(el, target, item.e);
             target.classList.add('basket--got');
             setTimeout(() => target.classList.remove('basket--got'), 400);
-            el.remove();
             placed++;
             if (placed === batch.length) {
               playSound('success');
+              Rounds.next(target);
               round++;
               setTimeout(() => {
                 round >= ROUNDS
@@ -75,18 +81,44 @@
                   : startRound();
               }, 900);
             }
+            return true; // предмет улетел в корзину — на место его не возвращаем
           },
         });
         itemsEl.appendChild(el);
       });
+      Anim.pop(itemsEl.children, { stagger: 0.08 });
+    }
+
+    // Предмет падает в корзину, уменьшаясь, и остаётся в ней маленьким — содержимое копится
+    function dropInto(el, basket, emoji) {
+      const from = el.getBoundingClientRect();
+      const pile = basket.querySelector('.basket__pile');
+      const to = pile.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const land = () => {
+        el.remove();
+        const mini = document.createElement('span');
+        mini.textContent = emoji;
+        pile.appendChild(mini);
+      };
+      if (!window.gsap) {
+        land();
+        return;
+      }
+      el.style.position = 'relative';
+      el.style.zIndex = '30';
+      gsap.to(el, { x: '+=' + dx, y: '+=' + dy, scale: 0.4, duration: 0.38, ease: 'power2.in', onComplete: land });
     }
 
     function restart() {
       round = 0;
+      document.querySelectorAll('.basket__pile').forEach((p) => (p.innerHTML = ''));
+      Rounds.show(ROUNDS); // звезда за каждый раунд
       startRound();
     }
 
-    showStart({ emoji: '🧺', label: '▶ Играть', onStart: () => { speak('Разложи по корзинкам'); startRound(); } });
+    showStart({ emoji: '🧺', title: 'Корзины', label: '▶ Играть', onStart: () => { speak('Разложи по корзинкам'); restart(); } });
   </script>
 </body>
 </html>

@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Звуки</title>
 </head>
-<body>
+<body data-game="sounds" data-scene="meadow">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
-      <div class="game__hint">Кто живёт на дворе?</div>
     </div>
     <div class="game__stage">
       <div class="zoo" id="zoo"></div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     // Настоящие записи с Mixkit (свободная лицензия, без атрибуции)
     const ANIMALS = [
@@ -44,6 +47,11 @@
     const heard = new Set();
     let busy = false; // пока играет звук зверя и его имя — новые тапы не принимаются
 
+    function showZoo() {
+      Rounds.show(ANIMALS.length); // звезда за каждое послушанное животное
+      Anim.pop(zoo.children, { stagger: 0.04 });
+    }
+
     function checkAllHeard() {
       if (heard.size !== ANIMALS.length) return;
       // всех послушали — праздник; потом начинаем заново
@@ -51,27 +59,33 @@
         onAgain: () => {
           heard.clear();
           zoo.querySelectorAll('.animal').forEach((el) => el.classList.remove('is-heard'));
+          showZoo();
         },
       });
     }
 
-    ANIMALS.forEach((a) => {
+    ANIMALS.forEach((a, idx) => {
       const b = document.createElement('button');
       b.className = 'animal';
-      b.innerHTML = `${a.e}<small>${a.name}</small>`;
+      b.innerHTML = `<span class="animal__e">${a.e}</span><small>${a.name}</small>`;
       b.addEventListener('click', () => {
         if (busy) return; // троттлинг: пока играет — ждём
         heard.add(a.file);
         b.classList.add('is-heard');
+        Anim.jump(b);
+        Rounds.light(idx, b);
         if (!Settings.soundOn()) {
           checkAllHeard();
           return;
         }
         busy = true;
+        // зверёк «говорит», пока идёт его звук
+        b.classList.add('is-talking');
         // сначала голос зверя, имя — когда звук закончился
         playSeq(
           `../../assets/sounds/${a.file}.wav`,
           () => {
+            b.classList.remove('is-talking');
             playSeq(
               `../../assets/voice/${fnv1a(a.name)}.mp3`,
               () => {
@@ -86,9 +100,12 @@
       });
       zoo.appendChild(b);
     });
+    showZoo();
 
-    // старт по кнопке: её нажатие разблокирует озвучку на iOS
-    showStart({ emoji: '🐮', label: '▶ Слушать', onStart: () => speak('Кто живёт на дворе?') });
+    // старт по кнопке: её нажатие разблокирует озвучку на iOS.
+    // Музыки здесь нет: вся игра — слушать зверей.
+    showStart({ emoji: '🐮', title: 'Звуки', label: '▶ Слушать', music: false,
+      onStart: () => speak('Кто живёт на дворе?') });
   </script>
 </body>
 </html>

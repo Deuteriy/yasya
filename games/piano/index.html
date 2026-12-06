@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Пианино</title>
 </head>
-<body>
+<body data-game="piano" data-scene="stage">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
@@ -22,7 +24,9 @@
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     const NOTES = [
       { n: 'До', f: 261.63, c1: '#ff8f85', c2: '#ff5a5f' },
@@ -36,7 +40,7 @@
     ];
     const keys = [];
     const pressed = new Set();
-    let celebrated = false;
+    let celebrated = false; // звезду за все клавиши даём один раз за визит
     let playing = false;
 
     const piano = document.getElementById('piano');
@@ -61,41 +65,82 @@
       } catch {}
     }
 
+    // где клавиша находится внутри корпуса — для нот и кругов
+    function keyCenter(key) {
+      const r = key.getBoundingClientRect();
+      const pr = piano.getBoundingClientRect();
+      return { x: r.left - pr.left + r.width / 2, y: r.top - pr.top };
+    }
+
     function noteFly(key) {
       const fly = document.createElement('i');
       fly.className = 'note-fly';
       fly.textContent = Math.random() < 0.5 ? '🎵' : '🎶';
-      const r = key.getBoundingClientRect();
-      const pr = piano.getBoundingClientRect();
-      fly.style.left = r.left - pr.left + r.width / 2 + 'px';
-      fly.style.top = r.top - pr.top + 'px';
+      const c = keyCenter(key);
+      fly.style.left = c.x + 'px';
+      fly.style.top = c.y + 'px';
       piano.appendChild(fly);
       setTimeout(() => fly.remove(), 900);
     }
 
-    function press(i) {
+    // Цветной круг растекается от удара по клавише
+    function ripple(key, color) {
+      const r = document.createElement('i');
+      r.className = 'key-ripple';
+      r.style.background = color;
+      const c = keyCenter(key);
+      r.style.left = c.x + 'px';
+      r.style.top = c.y + 34 + 'px';
+      piano.appendChild(r);
+      setTimeout(() => r.remove(), 650);
+    }
+
+    function strike(i, source) {
       const key = keys[i];
       key.classList.add('lit');
-      setTimeout(() => key.classList.remove('lit'), 220);
+      setTimeout(() => key.classList.remove('lit'), 200);
       tone(NOTES[i].f);
+      ripple(key, NOTES[i].c2);
       noteFly(key);
-      pressed.add(i);
+      if (source === 'child') {
+        pressed.add(i);
+        Rounds.light(i, key); // у каждой клавиши своё гнездо в шкале
+      }
+    }
+
+    function press(i) {
+      strike(i, 'child');
       // все 8 клавиш нажаты — праздник, но игра не заканчивается:
       // на пианино играют без конца, пока сам не уйдёт домой
-      if (!celebrated && pressed.size === NOTES.length) {
-        celebrated = true;
-        setTimeout(() => {
+      if (pressed.size === NOTES.length) celebrate();
+    }
+
+    function celebrate() {
+      setTimeout(() => {
+        if (!celebrated) {
+          celebrated = true;
+          // как победа в других играх: звезда в копилку и отметка на плитке в хабе
           Progress.add('global', 'stars', 1);
-          playSound('success');
-          confetti();
-        }, 600);
-      }
+          Progress.add('piano', 'wins', 1);
+        }
+        playSound('win');
+        confetti();
+        FX.starRain();
+        // волна по клавишам — снизу вверх по звукоряду
+        keys.forEach((k, idx) => setTimeout(() => strike(idx, 'song'), idx * 90));
+        // через несколько секунд шкала обнуляется — праздник можно устроить снова
+        setTimeout(() => {
+          pressed.clear();
+          Rounds.show(NOTES.length);
+        }, 3800);
+      }, 600);
     }
 
     NOTES.forEach((nt, i) => {
       const b = document.createElement('button');
       b.className = 'piano__key';
-      b.style.background = `linear-gradient(180deg, ${nt.c1}, ${nt.c2})`;
+      b.style.setProperty('--k1', nt.c1);
+      b.style.setProperty('--k2', nt.c2);
       b.innerHTML = `<small>${nt.n}</small>`;
       b.addEventListener('pointerdown', () => {
         if (playing) return;
@@ -113,18 +158,18 @@
       if (playing) return;
       playing = true;
       for (const i of MELODY) {
-        const key = keys[i];
-        key.classList.add('lit');
-        tone(NOTES[i].f);
-        noteFly(key);
+        strike(i, 'song');
         await sleep(340);
-        key.classList.remove('lit');
+        keys[i].classList.remove('lit');
         await sleep(90);
       }
       playing = false;
     });
 
-    showStart({ emoji: '🎹', label: '▶ Играть', onStart: () => speak('Поиграй на пианино') });
+    Rounds.show(NOTES.length);
+
+    // Музыки здесь нет: пианино само звучит.
+    showStart({ emoji: '🎹', title: 'Пианино', label: '▶ Играть', music: false, onStart: () => speak('Поиграй на пианино') });
   </script>
 </body>
 </html>

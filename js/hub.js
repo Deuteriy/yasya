@@ -1,6 +1,17 @@
-// Логика хаба: звук нажатия + панель для родителей (долгий тап по заголовку)
+// Логика хаба: звук нажатия, значки звёзд и панель для родителей
 
-document.querySelectorAll('.tile').forEach((tile) => {
+const tiles = document.querySelectorAll('.tile');
+
+// Плитки появляются по очереди; на сыгранных играх — сколько раз прошли
+tiles.forEach((tile, i) => {
+  tile.style.animationDelay = 0.05 + i * 0.045 + 's';
+  const wins = Progress.get(tile.dataset.game, 'wins');
+  if (wins > 0) {
+    const badge = document.createElement('span');
+    badge.className = 'tile__badge';
+    badge.textContent = '⭐' + wins;
+    tile.appendChild(badge);
+  }
   tile.addEventListener('click', () => playSound('pop'));
 });
 
@@ -28,10 +39,16 @@ function openPanel() {
         <button class="switch ${Settings.soundOn() ? 'on' : ''}" id="sound"></button>
       </div>
       <div class="panel__row">
+        <span>🎵 Музыка</span>
+        <button class="switch ${Settings.musicOn() ? 'on' : ''}" id="music"></button>
+      </div>
+      <div class="panel__row">
         <span>🗣 Голос</span>
         <select class="select" id="voice"></select>
       </div>
       <div class="panel__row"><span>⭐ Звёздочек: ${Progress.get('global', 'stars')}</span></div>
+      <div class="panel__note">Музыка играет в играх после нажатия «Играть» — в «Повтори», «Пианино», «Звуки» и «Кто сказал?» её нет: там звук и есть задание.</div>
+      <div class="panel__note">Музыка: Kevin MacLeod — <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100768" target="_blank" rel="noopener">«Fluffing a Duck»</a>, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
       <button class="btn" id="reset">🗑 Сбросить прогресс</button>
       <button class="btn" id="close">Закрыть</button>
     </div>`;
@@ -64,6 +81,15 @@ function openPanel() {
     playSound('pop');
   });
 
+  // тумблер музыки: выключили — сейчас играет или нет, она замолкает
+  panel.querySelector('#music').addEventListener('click', (e) => {
+    const on = !Settings.musicOn();
+    Settings.setMusic(on);
+    e.currentTarget.classList.toggle('on', on);
+    if (!on) Music.stop(0.3);
+    playSound('pop');
+  });
+
   panel.querySelector('#close').addEventListener('click', () => panel.remove());
   panel.addEventListener('click', (e) => {
     if (e.target === panel) panel.remove();
@@ -75,7 +101,7 @@ function openPanel() {
   resetBtn.addEventListener('click', () => {
     if (!armed) {
       armed = true;
-      resetBtn.textContent = 'Точно сбросить?';
+      resetBtn.textContent = 'Точно? Стикеры тоже пропадут';
       return;
     }
     Progress.reset();

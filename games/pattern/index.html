@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
   <link rel="stylesheet" href="../../css/style.css" />
   <title>Продолжи ряд</title>
 </head>
-<body>
+<body data-game="pattern" data-scene="meadow">
   <main class="game">
     <div class="game__top">
       <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
@@ -22,7 +24,9 @@
       </div>
     </div>
   </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
   <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
   <script>
     const POOL = ['🍎', '🍌', '🌟', '🎈', '🐟', '🌷', '🦋', '🍓'];
     const ROUNDS = 5;
@@ -68,9 +72,12 @@
           if (busy) return;
           if (val === ans) {
             busy = true;
+            playSound('success');
+            reward(btn);
+            // ответ встаёт в ряд на место вопросика
             q.textContent = val;
             q.classList.remove('pat-cell--q');
-            playSound('success');
+            Anim.pulse(q);
             round++;
             setTimeout(() => {
               round >= ROUNDS ? showWin({ onAgain: restart }) : startRound();
@@ -83,14 +90,19 @@
         });
         optsEl.appendChild(btn);
       });
+      Anim.pop(rowEl.children, { stagger: 0.08 });
+      Anim.pop(optsEl.children, { stagger: 0.08, delay: 0.35 });
     }
 
     function restart() {
       round = 0;
+      Rounds.show(ROUNDS);
       startRound();
     }
 
-    showStart({ emoji: '🔢', label: '▶ Играть', onStart: startRound });
+    Rounds.show(ROUNDS); // шкала звёзд: гнездо на каждый раунд
+
+    showStart({ emoji: '🔢', title: 'Ряд', label: '▶ Играть', onStart: startRound });
   </script>
 </body>
 </html>

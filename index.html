@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <!-- iOS: запуск как приложение без панелей Safari -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Яся" />
   <meta name="theme-color" content="#FFB344" />
@@ -15,82 +16,88 @@
   <link rel="stylesheet" href="css/style.css" />
   <title>Яся — игры</title>
 </head>
-<body>
+<body data-scene="home">
   <main class="hub">
     <!-- Долгое нажатие на заголовок открывает панель для родителей -->
     <h1 class="hub__title" id="title">🌟 Игры Яси 🌟</h1>
     <section class="hub__grid">
-      <a class="tile tile--colors" href="games/colors/index.html">
+      <a class="tile" data-game="colors" href="games/colors/index.html">
         <span class="tile__emoji">🎨</span>
         <span>Цвета</span>
       </a>
-      <a class="tile tile--memory" href="games/memory/index.html">
+      <a class="tile" data-game="memory" href="games/memory/index.html">
         <span class="tile__emoji">🃏</span>
         <span>Пары</span>
       </a>
-      <a class="tile tile--count" href="games/count/index.html">
+      <a class="tile" data-game="count" href="games/count/index.html">
         <span class="tile__emoji">🔢</span>
         <span>Счёт</span>
       </a>
-      <a class="tile tile--sounds" href="games/sounds/index.html">
+      <a class="tile" data-game="sounds" href="games/sounds/index.html">
         <span class="tile__emoji">🐮</span>
         <span>Звуки</span>
       </a>
-      <a class="tile tile--shadows" href="games/shadows/index.html">
+      <a class="tile" data-game="shadows" href="games/shadows/index.html">
         <span class="tile__emoji">🌓</span>
         <span>Тени</span>
       </a>
-      <a class="tile tile--paint" href="games/paint/index.html">
+      <a class="tile" data-game="paint" href="games/paint/index.html">
         <span class="tile__emoji">🖍️</span>
         <span>Раскраска</span>
       </a>
-      <a class="tile tile--puzzle" href="games/puzzle/index.html">
+      <a class="tile" data-game="puzzle" href="games/puzzle/index.html">
         <span class="tile__emoji">🧩</span>
         <span>Пазл</span>
       </a>
-      <a class="tile tile--bubbles" href="games/bubbles/index.html">
+      <a class="tile" data-game="bubbles" href="games/bubbles/index.html">
         <span class="tile__emoji">🫧</span>
         <span>Пузыри</span>
       </a>
-      <a class="tile tile--simon" href="games/simon/index.html">
+      <a class="tile" data-game="simon" href="games/simon/index.html">
         <span class="tile__emoji">🔔</span>
         <span>Повтори</span>
       </a>
-      <a class="tile tile--baskets" href="games/baskets/index.html">
+      <a class="tile" data-game="baskets" href="games/baskets/index.html">
         <span class="tile__emoji">🧺</span>
         <span>Корзины</span>
       </a>
-      <a class="tile tile--size" href="games/size/index.html">
+      <a class="tile" data-game="size" href="games/size/index.html">
         <span class="tile__emoji">🐘</span>
         <span>Большой</span>
       </a>
-      <a class="tile tile--whosaid" href="games/whosaid/index.html">
+      <a class="tile" data-game="whosaid" href="games/whosaid/index.html">
         <span class="tile__emoji">🎧</span>
         <span>Кто сказал?</span>
       </a>
-      <a class="tile tile--odd" href="games/odd/index.html">
+      <a class="tile" data-game="odd" href="games/odd/index.html">
         <span class="tile__emoji">🔍</span>
         <span>Лишний</span>
       </a>
-      <a class="tile tile--pattern" href="games/pattern/index.html">
+      <a class="tile" data-game="pattern" href="games/pattern/index.html">
         <span class="tile__emoji">➡️</span>
         <span>Ряд</span>
       </a>
-      <a class="tile tile--maze" href="games/maze/index.html">
+      <a class="tile" data-game="maze" href="games/maze/index.html">
         <span class="tile__emoji">🌀</span>
         <span>Лабиринт</span>
       </a>
-      <a class="tile tile--piano" href="games/piano/index.html">
+      <a class="tile" data-game="piano" href="games/piano/index.html">
         <span class="tile__emoji">🎹</span>
         <span>Пианино</span>
       </a>
-      <a class="tile tile--abc" href="games/abc/index.html">
+      <a class="tile" data-game="abc" href="games/abc/index.html">
         <span class="tile__emoji">🔠</span>
         <span>Азбука</span>
       </a>
+      <a class="tile" data-game="stickers" href="games/stickers/index.html">
+        <span class="tile__emoji">⭐</span>
+        <span>Стикеры</span>
+      </a>
     </section>
   </main>
+  <script src="assets/vendor/gsap.min.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/fx.js"></script>
   <script src="js/hub.js"></script>
 </body>
 </html>
