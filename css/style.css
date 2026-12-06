@@ -29,6 +29,15 @@
   --shadow-pop: 0 8px 0 var(--btn-side), 0 16px 28px rgba(93, 64, 28, 0.16);
   --shadow-pop-press: 0 3px 0 var(--btn-side), 0 8px 14px rgba(93, 64, 28, 0.14);
   --radius: 26px;
+  /* высота экрана в расчётах размеров: точная (dvh) есть только в iOS 15.4+,
+     на более старых остаётся vh */
+  --vh: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --vh: 100dvh;
+  }
 }
 
 * {
@@ -63,30 +72,7 @@ body {
   height: 100dvh;
 }
 
-/* ===== Плавающий декор на фоне (добавляется из core.js) ===== */
-.bg-decor {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.bg-decor span {
-  position: absolute;
-  opacity: 0.32;
-  filter: saturate(0.85);
-  animation: floaty ease-in-out infinite alternate;
-}
-
-@keyframes floaty {
-  from {
-    transform: translateY(-14px) rotate(-7deg);
-  }
-  to {
-    transform: translateY(14px) rotate(7deg);
-  }
-}
+/* Фон-сцена (небо, солнце, облака, холмы) строится в fx.js — стили в конце файла */
 
 .hub,
 .game,
@@ -118,79 +104,109 @@ body {
 .hub__grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  grid-auto-rows: auto;
-  gap: 22px;
+  --gap: clamp(12px, 2vmin, 22px);
+  /* 18 плиток = 4 × 5 в портрете. Размер — минимальный из «влезает по ширине»
+     и «влезает по высоте», чтобы нижний ряд никогда не уходил за экран */
+  --tile: min(
+    calc((100vw - 52px - 3 * var(--gap)) / 4),
+    calc((var(--vh) - 104px - 4 * var(--gap)) / 5),
+    230px
+  );
+  grid-template-columns: repeat(4, var(--tile));
+  gap: var(--gap);
   align-content: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+@media (orientation: landscape) {
+  .hub__grid {
+    /* 6 × 3 в альбомной ориентации */
+    --tile: min(
+      calc((100vw - 52px - 5 * var(--gap)) / 6),
+      calc((var(--vh) - 104px - 2 * var(--gap)) / 3),
+      230px
+    );
+    grid-template-columns: repeat(6, var(--tile));
+  }
 }
 
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: var(--tile);
+  height: var(--tile);
   border-radius: var(--radius);
   border: 6px solid #fff;
   box-shadow: 0 12px 26px rgba(93, 64, 28, 0.18);
-  font-size: clamp(19px, 3.2vmin, 27px);
+  font-size: clamp(17px, 2.9vmin, 27px);
   font-weight: 900;
   color: #fff;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
-  aspect-ratio: 1;
-  max-height: 260px;
+  background: var(--g, linear-gradient(165deg, #ffcf7d, #ff9a3d));
   animation: pop-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  /* задержки появления расставляет hub.js */
 }
 
-.tile:nth-child(1) { animation-delay: 0.05s; }
-.tile:nth-child(2) { animation-delay: 0.10s; }
-.tile:nth-child(3) { animation-delay: 0.15s; }
-.tile:nth-child(4) { animation-delay: 0.20s; }
-.tile:nth-child(5) { animation-delay: 0.25s; }
-.tile:nth-child(6) { animation-delay: 0.30s; }
-.tile:nth-child(7) { animation-delay: 0.35s; }
-.tile:nth-child(8) { animation-delay: 0.40s; }
-.tile:nth-child(9) { animation-delay: 0.45s; }
-.tile:nth-child(10) { animation-delay: 0.50s; }
-.tile:nth-child(11) { animation-delay: 0.55s; }
-.tile:nth-child(12) { animation-delay: 0.60s; }
-.tile:nth-child(13) { animation-delay: 0.65s; }
-.tile:nth-child(14) { animation-delay: 0.70s; }
-.tile:nth-child(15) { animation-delay: 0.75s; }
-.tile:nth-child(16) { animation-delay: 0.80s; }
-.tile:nth-child(17) { animation-delay: 0.85s; }
+/* сколько раз игра пройдена */
+.tile__badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 9px 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #6b4f33;
+  font-size: clamp(11px, 2vmin, 15px);
+  font-weight: 1000;
+  text-shadow: none;
+  box-shadow: 0 3px 8px rgba(93, 64, 28, 0.2);
+}
 
 .tile:active {
   transform: scale(0.94);
   box-shadow: 0 6px 14px rgba(93, 64, 28, 0.18);
 }
 
+/* В портрете 18 плиток — это 4 ряда и ещё две: неполный ряд ставим по центру */
+@media (orientation: portrait) {
+  .tile:nth-last-child(2) {
+    grid-column-start: 2;
+  }
+}
+
 .tile__emoji {
-  font-size: clamp(46px, 9vmin, 80px);
+  font-size: clamp(40px, 8.5vmin, 80px);
   line-height: 1.1;
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.22));
 }
 
-.tile--colors  { background: linear-gradient(165deg, #ffcf7d, #ff9a3d); }
-.tile--memory  { background: linear-gradient(165deg, #8fd0ff, #3f8ce8); }
-.tile--count   { background: linear-gradient(165deg, #a5e8a0, #4cbb6b); }
-.tile--sounds  { background: linear-gradient(165deg, #ffb3d9, #f56ab0); }
-.tile--shadows { background: linear-gradient(165deg, #ccd9ea, #8aa7c4); }
-.tile--paint   { background: linear-gradient(165deg, #dcbcff, #a06bff); }
-.tile--puzzle  { background: linear-gradient(165deg, #9beedd, #2fb8a6); }
-.tile--bubbles { background: linear-gradient(165deg, #bfeaff, #54c2ff); }
-.tile--simon   { background: linear-gradient(165deg, #ffb3a0, #ff6f5e); }
-.tile--baskets { background: linear-gradient(165deg, #e4f0a8, #a4c93f); }
-.tile--size    { background: linear-gradient(165deg, #ffd7ae, #f2a25c); }
-.tile--whosaid { background: linear-gradient(165deg, #d9c8ff, #8f6fe8); }
-.tile--odd     { background: linear-gradient(165deg, #ffc9d6, #f2708f); }
-.tile--pattern { background: linear-gradient(165deg, #bfe8ff, #58b6e8); }
-.tile--maze    { background: linear-gradient(165deg, #e0d2f5, #9d86d6); }
-.tile--piano   { background: linear-gradient(165deg, #c8f0dd, #62c99a); }
-.tile--abc     { background: linear-gradient(165deg, #ffd9a1, #ff8c5a); }
+/* Цвет игры — общий для плитки в хабе и значка на стартовом экране */
+[data-game="colors"]  { --g: linear-gradient(165deg, #ffcf7d, #ff9a3d); }
+[data-game="memory"]  { --g: linear-gradient(165deg, #8fd0ff, #3f8ce8); }
+[data-game="count"]   { --g: linear-gradient(165deg, #a5e8a0, #4cbb6b); }
+[data-game="sounds"]  { --g: linear-gradient(165deg, #ffb3d9, #f56ab0); }
+[data-game="shadows"] { --g: linear-gradient(165deg, #ccd9ea, #8aa7c4); }
+[data-game="paint"]   { --g: linear-gradient(165deg, #dcbcff, #a06bff); }
+[data-game="puzzle"]  { --g: linear-gradient(165deg, #9beedd, #2fb8a6); }
+[data-game="bubbles"] { --g: linear-gradient(165deg, #bfeaff, #54c2ff); }
+[data-game="simon"]   { --g: linear-gradient(165deg, #ffb3a0, #ff6f5e); }
+[data-game="baskets"] { --g: linear-gradient(165deg, #e4f0a8, #a4c93f); }
+[data-game="size"]    { --g: linear-gradient(165deg, #ffd7ae, #f2a25c); }
+[data-game="whosaid"] { --g: linear-gradient(165deg, #d9c8ff, #8f6fe8); }
+[data-game="odd"]     { --g: linear-gradient(165deg, #ffc9d6, #f2708f); }
+[data-game="pattern"] { --g: linear-gradient(165deg, #bfe8ff, #58b6e8); }
+[data-game="maze"]    { --g: linear-gradient(165deg, #e0d2f5, #9d86d6); }
+[data-game="piano"]   { --g: linear-gradient(165deg, #c8f0dd, #62c99a); }
+[data-game="abc"]     { --g: linear-gradient(165deg, #ffd9a1, #ff8c5a); }
+[data-game="stickers"] { --g: linear-gradient(165deg, #fff0a6, #ffc93d); }
 
 @keyframes pop-in {
   from {
@@ -215,10 +231,80 @@ body {
 }
 
 .game__top {
+  position: relative; /* в ней живёт шкала звёзд */
   display: flex;
   justify-content: space-between;
   align-items: center;
   min-height: 56px;
+}
+
+/* Пока показан стартовый экран, игра за ним не просвечивает */
+.is-waiting .game__top,
+.is-waiting .game__task,
+.is-waiting .game__stage {
+  visibility: hidden;
+}
+
+/* ===== Шкала звёзд: одно гнездо на раунд ===== */
+.rounds {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 2px;
+  max-width: calc(100% - 150px);
+  padding: 2px 10px;
+  border-radius: 999px;
+  /* светлая подложка — гнёзда видны и на тёмном небе, и на красном занавесе */
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
+/* на красном занавесе подложка плотнее — гнёзда не тонут в складках */
+[data-scene="stage"] .rounds {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.rounds__star {
+  display: block;
+  font-style: normal;
+  font-size: clamp(20px, 3.6vmin, 30px);
+  line-height: 1;
+  filter: grayscale(1) opacity(0.3);
+  transition: filter 0.2s;
+}
+
+.rounds__star.is-on {
+  filter: none;
+  animation: star-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rounds--many .rounds__star {
+  font-size: clamp(16px, 2.8vmin, 22px);
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(2.6) rotate(-45deg);
+  }
+}
+
+/* Пока элементом управляет GSAP, его собственные CSS-анимация и transition
+   на transform выключены — иначе они спорят с inline-transform */
+.fx-busy {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Холст с частицами: искры, звёзды, конфетти, снег — поверх игры и победы */
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 55;
 }
 
 .game__home,
@@ -259,11 +345,33 @@ body {
   font-size: clamp(15px, 2.6vmin, 20px);
 }
 
+/* сейчас звучит задание — заголовок «прислушивается» */
+.game__task.is-listening {
+  color: #ff9f43;
+  animation: listen 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes listen {
+  to {
+    scale: 1.1;
+  }
+}
+
 .game__stage {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Сетки — flex-элементы сцены. Без этого длинная подпись («Божья коровка»)
+   растягивает сетку шире заданного размера, и она вылезает за экран. */
+.zoo,
+.cards,
+.paint-picker,
+.abc-grid,
+.stickers {
+  min-width: 0;
 }
 
 @keyframes fade-in {
@@ -307,7 +415,7 @@ body {
 
 .balloon {
   --c: #f00;
-  width: clamp(96px, 20vmin, 168px);
+  width: clamp(110px, 24vmin, 250px);
   aspect-ratio: 0.86;
   border-radius: 50% 50% 50% 50% / 44% 44% 56% 56%;
   background:
@@ -396,7 +504,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
-  width: min(92vw, 560px);
+  width: min(80vmin, 640px);
 }
 
 .card {
@@ -470,7 +578,8 @@ body {
 }
 
 .count-item {
-  font-size: clamp(48px, 11.5vmin, 94px);
+  position: relative; /* над предметом появляется цифра */
+  font-size: clamp(56px, 14vmin, 120px);
   filter: drop-shadow(0 6px 6px rgba(93, 64, 28, 0.25));
   animation: bob 2s ease-in-out infinite;
 }
@@ -481,6 +590,34 @@ body {
 
 .count-item:nth-child(3n) {
   animation-delay: 0.6s;
+}
+
+/* Пересчёт по одному: предмет подпрыгивает, над ним встаёт цифра */
+.count-item.is-counted {
+  animation: hop 0.32s ease;
+  animation-delay: 0s;
+}
+
+.count-num {
+  position: absolute;
+  top: -0.42em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.04em 0.42em 0.1em;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.4em;
+  line-height: 1.1;
+  font-weight: 1000;
+  text-shadow: none;
+  animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes hop {
+  40% {
+    transform: translateY(-20px) scale(1.18);
+  }
 }
 
 @keyframes bob {
@@ -495,12 +632,12 @@ body {
 }
 
 .digit {
-  width: clamp(76px, 15.5vmin, 132px);
+  width: clamp(88px, 18vmin, 150px);
   aspect-ratio: 1;
   border-radius: 26px;
   border: none;
   font: inherit;
-  font-size: clamp(38px, 8.5vmin, 66px);
+  font-size: clamp(44px, 10vmin, 80px);
   font-weight: 1000;
   background: #fff;
   box-shadow: var(--shadow-pop);
@@ -517,12 +654,13 @@ body {
 /* ===== Игра «Звуки»: звери ===== */
 .zoo {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  width: min(94vw, 720px);
+  width: min(94vw, 720px, calc(var(--vh) - 130px));
 }
 
 .animal {
+  min-width: 0;
   aspect-ratio: 1;
   border-radius: 24px;
   border: 5px solid #fff;
@@ -553,17 +691,33 @@ body {
 .animal:active {
   transform: scale(0.94);
 }
+.animal__e {
+  display: block;
+  line-height: 1.1;
+}
+
+/* зверёк «говорит», пока идёт его звук */
+.animal.is-talking .animal__e {
+  animation: talk 0.26s ease-in-out infinite alternate;
+}
+
+@keyframes talk {
+  to {
+    transform: scale(1.16) rotate(-4deg);
+  }
+}
+
 
 /* ===== Игра «Тени» ===== */
 .shadow-wrap {
   display: flex;
   flex-direction: column;
-  gap: 7vmin;
+  gap: 5vmin;
   align-items: center;
 }
 
 .shadow-card {
-  width: clamp(150px, 31vmin, 250px);
+  width: clamp(170px, 36vmin, 310px);
   aspect-ratio: 1;
   background: linear-gradient(180deg, #ffffff, #fff4e2);
   border: 5px solid #fff;
@@ -572,7 +726,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(84px, 19vmin, 155px);
+  font-size: clamp(96px, 22vmin, 190px);
 }
 
 .shadow-card span {
@@ -585,13 +739,13 @@ body {
 }
 
 .opt {
-  width: clamp(100px, 19vmin, 155px);
+  width: clamp(110px, 21vmin, 170px);
   aspect-ratio: 1;
   border-radius: 26px;
   border: 5px solid #fff;
   background: linear-gradient(180deg, #ffffff, #fff4e2);
   box-shadow: var(--shadow-pop);
-  font-size: clamp(46px, 10.5vmin, 78px);
+  font-size: clamp(54px, 12.5vmin, 96px);
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
@@ -600,16 +754,38 @@ body {
   transform: translateY(5px);
   box-shadow: var(--shadow-pop-press);
 }
+/* ===== Предмет без карточки: сам стоит на сцене ===== */
+.obj {
+  width: clamp(104px, 21vmin, 176px);
+  aspect-ratio: 1;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: clamp(84px, 19vmin, 160px);
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  filter: drop-shadow(0 10px 8px rgba(93, 64, 28, 0.28));
+  transition: transform 0.12s ease;
+}
+
+.obj:active {
+  transform: scale(0.9);
+}
+
 
 /* ===== Игра «Раскраска» (холст: рисуем пальцем) ===== */
 .paint-picker {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  width: min(94vw, 720px);
+  width: min(94vw, 720px, calc(var(--vh) - 170px));
 }
 
 .thumb {
+  min-width: 0;
   aspect-ratio: 1;
   border-radius: 22px;
   border: 5px solid #fff;
@@ -849,10 +1025,11 @@ body {
   border: none;
   border-radius: 50%;
   cursor: pointer;
+  /* --h — тон цвета, его задаёт игра */
   background:
     radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.15) 24%),
-    radial-gradient(circle at 50% 50%, rgba(150, 215, 255, 0.25), rgba(90, 175, 255, 0.5));
-  box-shadow: inset -6px -10px 18px rgba(60, 130, 200, 0.35), 0 4px 10px rgba(93, 64, 28, 0.12);
+    radial-gradient(circle at 50% 50%, hsl(var(--h, 200) 90% 82% / 0.35), hsl(var(--h, 200) 80% 58% / 0.55));
+  box-shadow: inset -6px -10px 18px hsl(var(--h, 200) 60% 38% / 0.35), 0 4px 10px rgba(93, 64, 28, 0.12);
   animation: rise var(--dur, 7s) linear forwards;
 }
 
@@ -873,6 +1050,35 @@ body {
   }
   to {
     transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+/* сюрприз внутри пузыря */
+.bub__prize {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.4em;
+  pointer-events: none;
+}
+
+/* и его полёт, когда пузырь лопнул */
+.bub-prize {
+  position: absolute;
+  font-size: clamp(34px, 7vmin, 56px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: prize-fly 0.95s ease-out forwards;
+}
+
+@keyframes prize-fly {
+  20% {
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+  to {
+    transform: translate(-50%, calc(-50% - 110px)) scale(0.6);
     opacity: 0;
   }
 }
@@ -918,13 +1124,14 @@ body {
 .simon {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 18px;
-  width: min(80vmin, 540px);
+  gap: 3vmin;
+  width: min(84vmin, 600px);
 }
 
 .simon__pad {
-  aspect-ratio: 1.6;
-  border-radius: 28px;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 38%;
   border: 6px solid #fff;
   box-shadow: 0 10px 22px rgba(93, 64, 28, 0.2);
   cursor: pointer;
@@ -939,6 +1146,14 @@ body {
   filter: brightness(1.55) saturate(1.2);
   transform: scale(1.04);
 }
+.simon__animal {
+  display: block;
+  font-size: clamp(60px, 15vmin, 120px);
+  line-height: 1;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.2));
+  pointer-events: none;
+}
+
 
 /* ===== Игра «Корзины» ===== */
 .baskets-wrap {
@@ -957,13 +1172,13 @@ body {
 }
 
 .basket-item {
-  width: clamp(64px, 13vmin, 104px);
+  width: clamp(72px, 15vmin, 124px);
   aspect-ratio: 1;
   border-radius: 22px;
   border: 5px solid #fff;
   background: linear-gradient(180deg, #ffffff, #fff4e2);
   box-shadow: var(--shadow-pop);
-  font-size: clamp(36px, 8.5vmin, 68px);
+  font-size: clamp(44px, 9.5vmin, 80px);
   cursor: grab;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
@@ -975,16 +1190,22 @@ body {
 
 .baskets-row {
   display: flex;
-  gap: 8vmin;
+  gap: 7vmin;
 }
 
+/* Корзинка: ручка, плетёные бока и цветная кайма. У фруктов и овощей кайма
+   и картинка разные — корзины различит и тот, кто ещё не читает */
 .basket {
-  width: min(36vmin, 240px);
-  padding: 16px;
-  border-radius: 26px;
+  --rim: #ffb344;
+  width: min(38vmin, 280px);
+  padding: 8px 14px 14px;
+  border-radius: 26px 26px 34px 34px;
   border: 5px solid #fff;
-  background: linear-gradient(180deg, #ffffff, #fff0d8);
-  box-shadow: 0 12px 26px rgba(93, 64, 28, 0.18);
+  background:
+    repeating-linear-gradient(45deg, rgba(141, 90, 58, 0.14) 0 9px, rgba(141, 90, 58, 0) 9px 18px),
+    repeating-linear-gradient(-45deg, rgba(141, 90, 58, 0.14) 0 9px, rgba(141, 90, 58, 0) 9px 18px),
+    linear-gradient(180deg, #f7dfba, #ecc794);
+  box-shadow: 0 0 0 5px var(--rim) inset, 0 12px 26px rgba(93, 64, 28, 0.18);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -993,7 +1214,27 @@ body {
 }
 
 .basket.drop-hot {
-  box-shadow: 0 0 0 5px var(--accent-2) inset, 0 12px 26px rgba(93, 64, 28, 0.18);
+  box-shadow: 0 0 0 6px #ffd93d inset, 0 12px 26px rgba(93, 64, 28, 0.18);
+  transform: scale(1.05);
+}
+
+/* ручка корзинки */
+.basket::before {
+  content: "";
+  width: 54%;
+  height: 18px;
+  margin-top: -2px;
+  border: 5px solid #b8834f;
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+}
+
+.basket--fruit {
+  --rim: #ff8f85;
+}
+
+.basket--veg {
+  --rim: #6bcb77;
 }
 
 .basket.basket--got {
@@ -1006,9 +1247,26 @@ body {
   }
 }
 
-.basket__emoji {
-  font-size: clamp(52px, 12vmin, 96px);
+.basket__icon {
+  font-size: clamp(48px, 11vmin, 88px);
+  line-height: 1.1;
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.15));
+}
+
+/* то, что уже положили в корзину */
+.basket__pile {
+  min-height: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 0 2px;
+  font-size: clamp(22px, 4.6vmin, 34px);
+  line-height: 1.15;
+}
+
+.basket__pile span {
+  animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .basket small {
@@ -1045,7 +1303,7 @@ body {
 }
 
 .whosaid-row .animal {
-  width: min(26vmin, 210px);
+  width: min(30vmin, 250px);
 }
 
 /* ===== Игра «Найди лишний» ===== */
@@ -1066,13 +1324,13 @@ body {
 
 .pattern-row {
   display: flex;
-  gap: 3vmin;
+  gap: 1.8vmin;
   flex-wrap: wrap;
   justify-content: center;
 }
 
 .pat-cell {
-  width: clamp(64px, 13vmin, 108px);
+  width: clamp(72px, 14vmin, 124px);
   aspect-ratio: 1;
   display: flex;
   align-items: center;
@@ -1081,7 +1339,7 @@ body {
   border: 5px solid #fff;
   border-radius: 22px;
   box-shadow: 0 8px 18px rgba(93, 64, 28, 0.15);
-  font-size: clamp(36px, 8.5vmin, 66px);
+  font-size: clamp(42px, 9vmin, 76px);
 }
 
 .pat-cell--q {
@@ -1118,25 +1376,81 @@ body {
   align-items: center;
 }
 
+/* Ксилофон: деревянный корпус, в нём — цветные бруски */
 .piano {
   position: relative;
   display: flex;
   gap: 8px;
-  width: min(94vw, 720px);
-  height: clamp(180px, 40vmin, 340px);
+  width: min(94vw, 760px);
+  height: clamp(190px, 44vmin, 380px);
+  padding: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 3px, rgba(0, 0, 0, 0) 3px 46px),
+    linear-gradient(180deg, #c98a52, #a5673a);
+  border: 5px solid #fff;
+  border-radius: 30px;
+  box-shadow: 0 18px 40px rgba(40, 24, 8, 0.4);
 }
 
 .piano__key {
+  position: relative;
   flex: 1;
-  border: 5px solid #fff;
-  border-radius: 14px 14px 22px 22px;
-  box-shadow: var(--shadow-pop);
+  border: 4px solid #fff;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 24%),
+    linear-gradient(180deg, var(--k1), var(--k2));
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
   cursor: pointer;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.1s ease;
+}
+
+/* штифты, на которых лежит брусок */
+.piano__key::before,
+.piano__key::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.piano__key::before {
+  left: 16%;
+}
+
+.piano__key::after {
+  right: 16%;
+}
+
+/* цветной круг от удара по клавише */
+.key-ripple {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+  animation: key-ripple 0.6s ease-out forwards;
+}
+
+@keyframes key-ripple {
+  from {
+    transform: scale(0.3);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
 }
 
 .piano__key small {
@@ -1149,7 +1463,7 @@ body {
 
 .piano__key:active {
   transform: translateY(5px);
-  box-shadow: var(--shadow-pop-press);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
 }
 
 .piano__key.lit {
@@ -1175,9 +1489,9 @@ body {
 /* ===== Игра «Азбука» ===== */
 .abc-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
-  width: min(94vw, 780px);
+  width: min(94vw, 780px, calc(var(--vh) - 190px));
 }
 
 .abc-letter {
@@ -1188,8 +1502,8 @@ body {
   box-shadow: 0 8px 16px rgba(93, 64, 28, 0.14);
   font: inherit;
   font-weight: 1000;
-  font-size: clamp(22px, 5vmin, 42px);
-  color: var(--text);
+  font-size: clamp(24px, 5.4vmin, 46px);
+  color: var(--c, var(--text)); /* цвет буквы задаёт игра */
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1211,7 +1525,7 @@ body {
   font: inherit;
   font-weight: 1000;
   font-size: clamp(56px, 13vmin, 110px);
-  color: var(--text);
+  color: var(--c, var(--text));
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
@@ -1239,7 +1553,7 @@ body {
 .abc-card__letter {
   font-size: clamp(130px, 36vmin, 320px);
   font-weight: 1000;
-  color: #6b4f33;
+  color: var(--c, #6b4f33);
   line-height: 1;
   text-shadow: 0 8px 0 rgba(255, 255, 255, 0.85);
   animation: bounce 1.2s ease-in-out infinite;
@@ -1263,25 +1577,42 @@ body {
 }
 
 /* ===== Стартовый экран ===== */
+/* Фон прозрачный: за ним видна сцена, а сама игра на время спрятана */
 .start {
   position: fixed;
   inset: 0;
-  background:
-    radial-gradient(800px 600px at 50% -10%, #fff3d6 0%, rgba(255, 243, 214, 0) 60%),
-    rgba(253, 243, 231, 0.96);
+  background: radial-gradient(60vmin 60vmin at 50% 44%, rgba(255, 249, 238, 0.6), rgba(255, 249, 238, 0) 72%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5vmin;
+  gap: 4vmin;
   z-index: 40;
   animation: fade-in 0.3s;
 }
 
-.start__emoji {
-  font-size: clamp(96px, 23vmin, 190px);
-  filter: drop-shadow(0 14px 16px rgba(93, 64, 28, 0.3));
-  animation: bounce 1.2s ease-in-out infinite;
+/* Значок игры в цвете её плитки — как большая иконка приложения */
+.start__badge {
+  width: clamp(150px, 30vmin, 230px);
+  aspect-ratio: 1;
+  border-radius: 30%;
+  background: var(--g, linear-gradient(165deg, #ffd08a, #ff9a3d));
+  border: 8px solid #fff;
+  box-shadow: 0 22px 44px rgba(93, 64, 28, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: clamp(76px, 17vmin, 132px);
+  animation:
+    pop-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards,
+    bounce 1.6s 0.7s ease-in-out infinite;
+}
+
+.start__title {
+  font-size: clamp(34px, 7.5vmin, 64px);
+  font-weight: 1000;
+  color: #6b4f33;
+  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.9);
+  animation: drop-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s backwards;
 }
 
 .start__btn {
@@ -1297,6 +1628,10 @@ body {
   box-shadow: var(--shadow-pop);
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
+  /* появление, потом лёгкое «дыхание» — кнопку хочется нажать */
+  animation:
+    pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards,
+    breathe 1.8s 1s ease-in-out infinite;
 }
 
 .start__btn:active {
@@ -1304,16 +1639,25 @@ body {
   box-shadow: var(--shadow-pop-press);
 }
 
+/* «дыхание» — отдельным свойством scale, чтобы не спорить с transform от :active */
+@keyframes breathe {
+  50% {
+    scale: 1.06;
+  }
+}
+
 /* ===== Экран победы ===== */
 .win {
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(800px 600px at 50% -10%, #fff3d6 0%, rgba(255, 243, 214, 0) 60%),
-    rgba(253, 243, 231, 0.96);
+    radial-gradient(800px 600px at 50% -10%, rgba(255, 243, 214, 0.55) 0%, rgba(255, 243, 214, 0) 60%),
+    rgba(253, 243, 231, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: auto;
+  padding: 16px;
   z-index: 50;
   animation: fade-in 0.3s;
 }
@@ -1322,27 +1666,62 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-align: center;
+  max-width: 92vw;
+  padding: 22px 34px 26px;
+  background: rgba(255, 255, 255, 0.74);
+  border: 6px solid #fff;
+  border-radius: 36px;
+  box-shadow: 0 24px 60px rgba(93, 64, 28, 0.22);
   animation: pop-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .win__emoji {
-  font-size: clamp(90px, 21vmin, 170px);
+  font-size: clamp(78px, 17vmin, 146px);
+  line-height: 1.1;
   filter: drop-shadow(0 12px 14px rgba(93, 64, 28, 0.3));
   animation: bounce 1s ease-in-out infinite;
 }
 
 .win__title {
-  font-size: clamp(36px, 7.5vmin, 60px);
+  font-size: clamp(34px, 7vmin, 58px);
   font-weight: 1000;
   color: #6b4f33;
 }
 
 .win__stars {
-  font-size: clamp(20px, 4vmin, 30px);
+  font-size: clamp(19px, 3.6vmin, 28px);
   font-weight: 900;
   color: var(--text-soft);
+}
+
+/* Новый стикер — ссылка в альбом; появляется с задержкой, как сюрприз */
+.win__sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 8px 0 10px;
+  color: var(--text-soft);
+  font-weight: 900;
+  font-size: clamp(15px, 2.6vmin, 20px);
+  text-decoration: none;
+  animation: pop-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.7s backwards;
+}
+
+/* Наклейка: солнышко-веер с белой серединой */
+.sticker {
+  width: clamp(92px, 17vmin, 132px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 53%, rgba(255, 255, 255, 0) 54%),
+    repeating-conic-gradient(#ffd93d 0 15deg, #ffb344 15deg 30deg);
+  box-shadow: 0 10px 24px rgba(93, 64, 28, 0.25);
+  font-size: clamp(48px, 9vmin, 70px);
 }
 
 .win__btn {
@@ -1352,23 +1731,6 @@ body {
 @keyframes bounce {
   50% {
     transform: translateY(-16px);
-  }
-}
-
-.confetti {
-  position: fixed;
-  top: -20px;
-  width: 13px;
-  height: 19px;
-  border-radius: 3px;
-  z-index: 51;
-  pointer-events: none;
-  animation: fall linear forwards;
-}
-
-@keyframes fall {
-  to {
-    transform: translateY(112vh) rotate(720deg);
   }
 }
 
@@ -1408,6 +1770,13 @@ body {
   gap: 12px;
   font-size: 18px;
   font-weight: 800;
+}
+
+.panel__note {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-soft);
 }
 
 .select {
@@ -1453,4 +1822,513 @@ body {
 
 .switch.on::after {
   left: 32px;
+}
+
+/* ===== Сцена на фоне (строится в fx.js) ===== */
+/* Тема — в <body data-scene="…">: у каждой свои небо, солнце, облака и холмы */
+.scene {
+  --sky-top: #bfe6ff;
+  --sky-mid: #e6f5ff;
+  --sky-bot: #fdf3e7;
+  --hill-1: #a8dc8c;
+  --hill-2: #7cc86a;
+  --hill-3: #58b356;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 58%, var(--sky-bot));
+}
+
+.scene--sky {
+  --sky-top: #9fd9ff;
+  --sky-mid: #d9f1ff;
+  --sky-bot: #fff3e0;
+  --hill-1: #b5e39d;
+  --hill-2: #8dd17a;
+  --hill-3: #6cc066;
+}
+
+.scene--garden {
+  --hill-1: #b5e39d;
+  --hill-2: #8dd17a;
+  --hill-3: #6cc066;
+}
+
+.scene--night {
+  --sky-top: #141c46;
+  --sky-mid: #2b3a7a;
+  --sky-bot: #6a78b8;
+  --hill-1: #3f5a94;
+  --hill-2: #2f4678;
+  --hill-3: #22345e;
+}
+
+/* На тёмных сценах заголовок светлый */
+body[data-scene="night"] .game__task,
+body[data-scene="night"] .start__title,
+body[data-scene="stage"] .game__task,
+body[data-scene="stage"] .start__title {
+  color: #fff3d6;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+body[data-scene="night"] .game__hint,
+body[data-scene="stage"] .game__hint {
+  color: #f3e6c8;
+}
+
+/* на красном занавесе светлому тексту нужна тень-ореол — иначе тонет в складках */
+body[data-scene="stage"] .game__task,
+body[data-scene="stage"] .start__title,
+body[data-scene="stage"] .game__hint {
+  text-shadow: 0 2px 0 rgba(70, 8, 8, 0.6), 0 0 14px rgba(70, 8, 8, 0.5);
+}
+
+/* Солнце с медленно крутящимися лучами */
+.scene__sun {
+  position: absolute;
+  left: 4%;
+  top: 13%;
+  width: clamp(120px, 22vmin, 200px);
+}
+
+.scene__rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 48s linear infinite;
+}
+
+.scene__moon {
+  position: absolute;
+  right: 7%;
+  top: 15%;
+  width: clamp(64px, 13vmin, 120px);
+}
+
+.scene__stars,
+.scene__rainbow,
+.scene__moon {
+  display: none;
+}
+
+.scene--night .scene__sun {
+  display: none;
+}
+
+.scene--night .scene__moon,
+.scene--night .scene__stars {
+  display: block;
+}
+
+.scene--sky .scene__rainbow {
+  display: block;
+}
+
+.scene--room .scene__sun,
+.scene--stage .scene__sun {
+  display: none;
+}
+
+.scene__stars {
+  position: absolute;
+  inset: 0;
+}
+
+.scene__stars i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff8d8;
+  animation: twinkle 2.4s var(--t) ease-in-out infinite;
+}
+
+.scene__rainbow {
+  position: absolute;
+  right: -70px;
+  top: 15%;
+  width: clamp(180px, 34vmin, 320px);
+  opacity: 0.85;
+}
+
+/* Облака плывут через весь экран, у каждого своя высота, скорость и фаза */
+.scene__clouds {
+  position: absolute;
+  inset: 0;
+}
+
+.scene__cloud {
+  position: absolute;
+  left: 0;
+  top: calc(var(--y) * 1%);
+  width: calc(190px * var(--s));
+  opacity: 0.92;
+  animation: drift var(--d) linear infinite;
+  animation-delay: calc(var(--d) * var(--x) * -1);
+}
+
+/* в «небе» облаков больше — восемь, в остальных сценах пять */
+.scene:not(.scene--sky) .scene__cloud:nth-child(n + 6),
+.scene--night .scene__cloud,
+.scene--room .scene__cloud,
+.scene--stage .scene__cloud {
+  display: none;
+}
+
+/* Холмы: три слоя глубины, тянутся на всю ширину */
+.scene__ground {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: min(25vh, 270px);
+  display: none;
+}
+
+.scene--meadow .scene__ground,
+.scene--sky .scene__ground,
+.scene--night .scene__ground,
+.scene--pond .scene__ground,
+.scene--garden .scene__ground,
+.scene--home .scene__ground {
+  display: block;
+}
+
+.scene--sky .scene__ground {
+  height: min(14vh, 150px);
+}
+
+.scene--garden .scene__ground {
+  height: min(27vh, 290px);
+}
+
+.scene--pond .scene__ground {
+  height: min(30vh, 320px);
+}
+
+.scene__items {
+  position: absolute;
+  inset: 0;
+}
+
+/* Позиция каждого предмета задана инлайн: left / bottom / width */
+.scene__item {
+  position: absolute;
+  display: block;
+}
+
+/* Пруд: вода с округлым берегом */
+.scene__water {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: 0;
+  height: min(19vh, 200px);
+  display: none;
+  background: linear-gradient(#a6e3f8, #5bb8ea 70%, #3f9fdd);
+  border-radius: 50% 50% 0 0 / 26px 26px 0 0;
+}
+
+.scene--pond .scene__water {
+  display: block;
+}
+
+/* Огород: три грядки */
+.scene__soil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(19vh, 200px);
+  display: none;
+}
+
+.scene--garden .scene__soil {
+  display: block;
+}
+
+.scene__soil i {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  height: 34px;
+  border-radius: 17px;
+  background: linear-gradient(#b07a4e, #8d5a3a);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.12);
+}
+
+.scene__soil i:nth-child(1) { bottom: 22%; }
+.scene__soil i:nth-child(2) { bottom: 48%; }
+.scene__soil i:nth-child(3) { bottom: 74%; }
+
+/* Комната: горошек на стене, деревянный пол, ковёр под игрой */
+.scene--room {
+  --sky-top: #fff6ea;
+  --sky-mid: #ffeedd;
+  --sky-bot: #ffe6d0;
+  background:
+    radial-gradient(#ffd9c2 2.6px, transparent 3.2px) 0 0 / 44px 44px,
+    radial-gradient(#ffe7d6 2.6px, transparent 3.2px) 22px 22px / 44px 44px,
+    linear-gradient(var(--sky-top), var(--sky-bot));
+}
+
+.scene__floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(17vh, 180px);
+  display: none;
+  background:
+    repeating-linear-gradient(90deg, #ecd0aa 0 118px, #d9b98a 118px 122px),
+    linear-gradient(#f3dcbc, #e0bf94);
+  box-shadow: 0 -8px 0 #fff8ee;
+}
+
+.scene--room .scene__floor,
+.scene--stage .scene__floor {
+  display: block;
+}
+
+.scene--stage .scene__floor {
+  background:
+    repeating-linear-gradient(90deg, #8d5a3a 0 118px, #6f4328 118px 122px),
+    linear-gradient(#a06a45, #7d4d2f);
+  box-shadow: none;
+}
+
+.scene__rug {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  width: min(84vw, 680px);
+  height: min(40vh, 440px);
+  transform: translateX(-50%);
+  display: none;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffe3ee 0 58%, #ffc9de 59% 72%, #ff9ec4 73% 100%);
+  opacity: 0.88;
+}
+
+.scene--room .scene__rug {
+  display: block;
+}
+
+/* Сцена (театр): занавес, ламбрекен и два луча света */
+.scene--stage {
+  --sky-top: #4a1d33;
+  --sky-mid: #6a2545;
+  --sky-bot: #8a3358;
+}
+
+.scene__curtain,
+.scene__valance,
+.scene__light,
+.scene__fireflies {
+  display: none;
+}
+
+.scene__curtain {
+  position: absolute;
+  top: 0;
+  bottom: 12%;
+  width: 13%;
+  background: repeating-linear-gradient(90deg, #d64535 0 16px, #a92c22 16px 30px, #c73a2c 30px 40px);
+  box-shadow: inset 0 -20px 30px rgba(0, 0, 0, 0.25);
+}
+
+.scene__curtain--l {
+  left: 0;
+  border-radius: 0 0 60% 0 / 0 0 40px 0;
+}
+
+.scene__curtain--r {
+  right: 0;
+  border-radius: 0 0 0 60% / 0 0 40px 0;
+}
+
+.scene__valance {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 96px;
+  background: repeating-linear-gradient(90deg, #d64535 0 16px, #a92c22 16px 30px, #c73a2c 30px 40px);
+  /* нижний край фестонами: полоса + ряд полукругов */
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 26px) no-repeat,
+    radial-gradient(28px at 50% 0, #000 97%, rgba(0, 0, 0, 0)) bottom / 56px 26px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 26px) no-repeat,
+    radial-gradient(28px at 50% 0, #000 97%, rgba(0, 0, 0, 0)) bottom / 56px 26px repeat-x;
+}
+
+.scene__light {
+  position: absolute;
+  top: 0;
+  width: 60vw;
+  height: 80vh;
+  background: radial-gradient(ellipse 50% 60% at 50% 0, rgba(255, 236, 190, 0.32), rgba(255, 236, 190, 0) 70%);
+}
+
+.scene__light--l {
+  left: -8vw;
+}
+
+.scene__light--r {
+  right: -8vw;
+}
+
+.scene--stage .scene__curtain,
+.scene--stage .scene__valance,
+.scene--stage .scene__light {
+  display: block;
+}
+
+/* Ночь: светлячки */
+.scene--night .scene__fireflies {
+  display: block;
+}
+
+.scene__fireflies {
+  position: absolute;
+  inset: 0;
+}
+
+.scene__fireflies i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff3a0;
+  box-shadow: 0 0 12px 4px rgba(255, 240, 140, 0.8);
+  animation:
+    fly 7s var(--t) ease-in-out infinite alternate,
+    twinkle 1.6s var(--t) ease-in-out infinite;
+}
+
+/* Хаб: время года по календарю */
+.scene--home[data-season="winter"] {
+  --sky-top: #cfe6f7;
+  --sky-mid: #e8f2fb;
+  --sky-bot: #fbfdff;
+  --hill-1: #eef6fd;
+  --hill-2: #d9eaf8;
+  --hill-3: #c3dcf0;
+}
+
+.scene--home[data-season="spring"] {
+  --sky-bot: #fff3e6;
+  --hill-1: #b9e79a;
+  --hill-2: #8fd67a;
+  --hill-3: #6cc066;
+}
+
+.scene--home[data-season="summer"] {
+  --sky-top: #8fd0ff;
+  --sky-mid: #cfeaff;
+  --sky-bot: #fff1d6;
+  --hill-1: #9bd684;
+  --hill-2: #6fc262;
+  --hill-3: #4ea35c;
+}
+
+.scene--home[data-season="autumn"] {
+  --sky-top: #c9d9ee;
+  --sky-mid: #eee3d3;
+  --sky-bot: #fbe6c8;
+  --hill-1: #e6c47a;
+  --hill-2: #d9a95a;
+  --hill-3: #c28f45;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes fly {
+  to {
+    transform: translate(-40px, -50px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene__cloud,
+  .scene__rays,
+  .scene__fireflies i {
+    animation: none;
+  }
+}
+
+/* ===== Альбом стикеров ===== */
+.stickers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(8px, 1.6vmin, 14px);
+  width: min(94vw, 720px);
+}
+
+@media (orientation: landscape) {
+  .stickers {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    width: min(94vw, 960px);
+  }
+}
+
+.stk {
+  aspect-ratio: 1;
+  border: 5px solid #fff;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 8px 16px rgba(93, 64, 28, 0.14);
+  display: grid;
+  place-items: center;
+  padding: 6%;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.stk:active {
+  transform: scale(0.92);
+}
+
+.stk .sticker {
+  width: 100%;
+  font-size: clamp(40px, 8.6vmin, 64px);
+}
+
+/* Ещё не заработанные — тёмные с вопросиком: интересно, что там */
+.stk:not(.is-owned) {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.stk:not(.is-owned) .sticker {
+  background: #c9b8a4;
+  color: #fff;
+  font-size: clamp(26px, 5.4vmin, 42px);
+  font-weight: 1000;
 }
