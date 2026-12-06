@@ -2285,16 +2285,22 @@ body[data-scene="stage"] .game__hint {
 
 /* ===== Альбом стикеров ===== */
 .stickers {
+  --gap: clamp(8px, 1.6vmin, 14px);
+  /* сторона плитки: 6 колонок по ширине min(94vw, 720px). От неё отсчитываются
+     наклейка и эмодзи — размер в px не помещался в маленькую плитку альбомной
+     ориентации и растягивал её (94 → 109 px) */
+  --cell: calc((min(94vw, 720px) - 5 * var(--gap)) / 6);
+  /* солнышко-наклейка внутри плитки */
+  --sun: calc(var(--cell) * 0.77);
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(8px, 1.6vmin, 14px);
-  width: min(94vw, 720px);
+  grid-template-columns: repeat(6, var(--cell));
+  gap: var(--gap);
 }
 
 @media (orientation: landscape) {
   .stickers {
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-    width: min(94vw, 960px);
+    --cell: calc((min(94vw, 960px) - 8 * var(--gap)) / 9);
+    grid-template-columns: repeat(9, var(--cell));
   }
 }
 
@@ -2306,7 +2312,6 @@ body[data-scene="stage"] .game__hint {
   box-shadow: 0 8px 16px rgba(93, 64, 28, 0.14);
   display: grid;
   place-items: center;
-  padding: 6%;
   cursor: pointer;
   transition: transform 0.12s ease;
 }
@@ -2316,8 +2321,11 @@ body[data-scene="stage"] .game__hint {
 }
 
 .stk .sticker {
-  width: 100%;
-  font-size: clamp(40px, 8.6vmin, 64px);
+  width: var(--sun);
+  /* эмодзи — 53% наклейки, как на экране победы. line-height: 1: строка эмодзи
+     не должна быть выше наклейки, иначе плитка теряет квадрат */
+  font-size: calc(var(--sun) * 0.53);
+  line-height: 1;
 }
 
 /* Ещё не заработанные — тёмные с вопросиком: интересно, что там */
@@ -2329,6 +2337,6 @@ body[data-scene="stage"] .game__hint {
 .stk:not(.is-owned) .sticker {
   background: #c9b8a4;
   color: #fff;
-  font-size: clamp(26px, 5.4vmin, 42px);
+  font-size: calc(var(--sun) * 0.55);
   font-weight: 1000;
 }
