@@ -1,5 +1,5 @@
 // Service Worker: кэшируем приложение целиком — офлайн-работа на iPad
-const CACHE = 'yasya-v14';
+const CACHE = 'yasya-v15';
 // список озвучек (assets/voice/*.mp3) — генерируется voicegen/batch_yasya.py
 importScripts('./assets/voice/manifest.js');
 // Пути относительные: приложение живёт в подкаталоге на GitHub Pages
@@ -9,7 +9,11 @@ const ASSETS = [
   './index.html',
   './css/style.css',
   './js/core.js',
+  './js/fx.js',
   './js/hub.js',
+  './assets/vendor/gsap.min.js',
+  // Фоновая музыка для игр (см. README: лицензия и как заменить)
+  './assets/music/game.mp3',
   './manifest.json',
   './assets/icons/icon-180.png',
   './assets/icons/icon-192.png',
@@ -49,6 +53,7 @@ const ASSETS = [
   './games/maze/index.html',
   './games/piano/index.html',
   './games/abc/index.html',
+  './games/stickers/index.html',
   // Звуки букв (assets/abc/*.wav) сюда НЕ кладём: они догружаются при
   // первом открытии Азбуки (см. прогрев в games/abc) и кэшируются на лету.
   './assets/voice/manifest.js',
