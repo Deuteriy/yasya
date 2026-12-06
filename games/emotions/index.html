@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="../../css/style.css" />
+  <title>Эмоции</title>
+</head>
+<body data-game="emotions" data-scene="meadow">
+  <main class="game">
+    <div class="game__top">
+      <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
+      <button class="game__speak" id="say" aria-label="Повторить">🔊</button>
+    </div>
+    <h1 class="game__task" id="task"></h1>
+    <div class="game__stage">
+      <div class="emotions-row" id="row"></div>
+    </div>
+  </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
+  <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
+  <script>
+    // Первые три эмоции — базовые, их показываем в каждом раунде. «Злится» и
+    // «боится» присоединяются с 3-го раунда, когда вариантов становится четыре.
+    const EMOTIONS = [
+      { e: '😃', word: 'радуется', basic: true },
+      { e: '😢', word: 'грустит', basic: true },
+      { e: '😲', word: 'удивляется', basic: true },
+      { e: '😡', word: 'злится', basic: false },
+      { e: '😨', word: 'боится', basic: false },
+    ];
+    const ROUNDS = 5;
+    let round = 0;
+    let phrase = '';
+    let busy = false; // пока идёт переход между раундами — клики не считаются
+
+    const taskEl = document.getElementById('task');
+    const rowEl = document.getElementById('row');
+
+    document.getElementById('say').addEventListener('click', () => speak(phrase));
+
+    function startRound() {
+      busy = false;
+      const early = round < 2;
+      const target = shuffle(early ? EMOTIONS.filter((x) => x.basic) : EMOTIONS)[0];
+      // три лица или четыре: заданное + случайные остальные
+      const picks = shuffle([target, ...shuffle(EMOTIONS.filter((x) => x !== target)).slice(0, early ? 2 : 3)]);
+
+      phrase = `Покажи, кто ${target.word}`;
+      taskEl.textContent = phrase;
+      speak(phrase);
+      rowEl.dataset.n = picks.length; // от числа лиц зависит их размер
+
+      rowEl.innerHTML = '';
+      picks.forEach((item) => {
+        const b = document.createElement('button');
+        b.className = 'obj';
+        b.textContent = item.e;
+        b.setAttribute('aria-label', item.word);
+        b.addEventListener('click', () => {
+          if (busy) return;
+          if (item === target) {
+            busy = true;
+            playSound('success');
+            reward(b);
+            round++;
+            setTimeout(() => {
+              round >= ROUNDS ? showWin({ onAgain: restart }) : startRound();
+            }, 850);
+          } else {
+            playSound('fail');
+            b.classList.add('shake');
+            setTimeout(() => b.classList.remove('shake'), 450);
+          }
+        });
+        rowEl.appendChild(b);
+      });
+      Anim.pop(rowEl.children, { stagger: 0.1 });
+    }
+
+    function restart() {
+      round = 0;
+      Rounds.show(ROUNDS);
+      startRound();
+    }
+
+    Rounds.show(ROUNDS); // шкала звёзд: гнездо на каждый раунд
+
+    // старт по кнопке: её нажатие разблокирует озвучку на iOS
+    showStart({ emoji: '😊', title: 'Эмоции', label: '▶ Играть', onStart: startRound });
+  </script>
+</body>
+</html>

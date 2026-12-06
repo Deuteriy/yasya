@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="../../css/style.css" />
+  <title>Кто где живёт?</title>
+</head>
+<body data-game="homes" data-scene="meadow">
+  <main class="game">
+    <div class="game__top">
+      <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
+      <button class="game__speak" id="say" aria-label="Повторить">🔊</button>
+    </div>
+    <h1 class="game__task">Кто где живёт?</h1>
+    <div class="game__stage">
+      <div class="homes-wrap">
+        <div class="items-row" id="items"></div>
+        <div class="homes-row" id="homes">
+          <!-- три домика-места: на каждого зверя находится своя картинка -->
+          <div class="home drop-target" data-home="forest">
+            <svg class="home__scene" viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="200" height="130" fill="#bfe8c4"/>
+              <circle cx="160" cy="28" r="16" fill="#ffe98a"/>
+              <path d="M0 104 Q50 88 100 104 T200 100 V130 H0Z" fill="#8fd67a"/>
+              <g fill="#2e8b57">
+                <path d="M40 34 L66 76 L14 76Z M40 56 L72 104 L8 104Z"/>
+                <path d="M150 44 L172 80 L128 80Z M150 64 L176 106 L124 106Z"/>
+              </g>
+              <rect x="34" y="102" width="12" height="14" rx="3" fill="#8d5a3a"/>
+              <rect x="144" y="104" width="12" height="14" rx="3" fill="#8d5a3a"/>
+              <path d="M96 98 h8 v10 h-8z" fill="#fff4e2"/>
+              <path d="M84 99 Q100 80 116 99Z" fill="#ff5a5f"/>
+            </svg>
+            <div class="home__pile"></div>
+            <small>Лес</small>
+          </div>
+          <div class="home drop-target" data-home="sea">
+            <svg class="home__scene" viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="200" height="130" fill="#a6e3f8"/>
+              <circle cx="40" cy="26" r="14" fill="#ffe98a"/>
+              <path d="M0 62 Q25 50 50 62 T100 62 T150 62 T200 62 V130 H0Z" fill="#3fa9e8"/>
+              <path d="M0 84 Q25 72 50 84 T100 84 T150 84 T200 84 V130 H0Z" fill="#1e7fd0"/>
+              <path d="M28 100 Q40 94 52 100" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+              <path d="M138 84 h30 l-6 8 h-18z" fill="#fff"/>
+              <path d="M153 58 v24" stroke="#8d5a3a" stroke-width="3"/>
+              <path d="M151 60 l-16 20 h16z" fill="#ff5a5f"/>
+            </svg>
+            <div class="home__pile"></div>
+            <small>Море</small>
+          </div>
+          <div class="home drop-target" data-home="yard">
+            <svg class="home__scene" viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="200" height="130" fill="#ffe9c9"/>
+              <circle cx="168" cy="24" r="14" fill="#ffd93d"/>
+              <rect y="96" width="200" height="34" fill="#a8dc8c"/>
+              <rect x="78" y="66" width="48" height="38" rx="4" fill="#fff4e2"/>
+              <path d="M70 70 L102 40 L134 70Z" fill="#ff5a5f"/>
+              <rect x="96" y="82" width="14" height="22" rx="3" fill="#8d5a3a"/>
+              <g fill="#fff">
+                <rect x="14" y="82" width="7" height="26" rx="2"/><rect x="30" y="78" width="7" height="30" rx="2"/>
+                <rect x="46" y="82" width="7" height="26" rx="2"/><rect x="8" y="88" width="52" height="5" rx="2"/>
+                <rect x="148" y="82" width="7" height="26" rx="2"/><rect x="164" y="78" width="7" height="30" rx="2"/>
+                <rect x="180" y="82" width="7" height="26" rx="2"/><rect x="142" y="88" width="52" height="5" rx="2"/>
+              </g>
+            </svg>
+            <div class="home__pile"></div>
+            <small>Двор</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
+  <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
+  <script>
+    // Перетащить зверя туда, где он живёт. Три места — как три корзинки в «Корзинах»,
+    // но признак не «фрукт или овощ», а «лес, море или двор».
+    // «Двор» — тот же зверинец, что в «Звуках»: корова, лошадь, курочка.
+    const HOMES = [
+      { id: 'forest', name: 'Лес' },
+      { id: 'sea', name: 'Море' },
+      { id: 'yard', name: 'Двор' },
+    ];
+    const ANIMALS = [
+      { e: '🦊', name: 'лисёнок', home: 'forest' },
+      { e: '🐰', name: 'зайчик', home: 'forest' },
+      { e: '🐻', name: 'мишка', home: 'forest' },
+      { e: '🐺', name: 'Волк', home: 'forest' },
+      { e: '🦉', name: 'сова', home: 'forest' },
+      { e: '🐿️', name: 'белка', home: 'forest' },
+      { e: '🐟', name: 'рыбка', home: 'sea' },
+      { e: '🐬', name: 'дельфин', home: 'sea' },
+      { e: '🐳', name: 'кит', home: 'sea' },
+      { e: '🐙', name: 'осьминог', home: 'sea' },
+      { e: '🦀', name: 'краб', home: 'sea' },
+      { e: '🐄', name: 'Корова', home: 'yard' },
+      { e: '🐖', name: 'Поросёнок', home: 'yard' },
+      { e: '🐴', name: 'Лошадь', home: 'yard' },
+      { e: '🐑', name: 'Овечка', home: 'yard' },
+      { e: '🐔', name: 'Курочка', home: 'yard' },
+      { e: '🐐', name: 'Коза', home: 'yard' },
+    ];
+    // сколько зверей из каждого места в каждом раунде: по пять за раунд,
+    // за три раунда через игру проходят почти все
+    const PLAN = { forest: [2, 2, 1], sea: [2, 1, 2], yard: [1, 2, 2] };
+    const ROUNDS = PLAN.forest.length;
+    const TOTAL = PLAN.forest.reduce((s, _, r) => s + HOMES.reduce((t, h) => t + PLAN[h.id][r], 0), 0);
+    const phrase = 'Кто где живёт?';
+    let round = 0;
+    let left = {}; // кто ещё не выходил — по местам
+    let placed = 0;
+    let done = false; // раунд сыгран — поздние броски не считаются
+
+    const itemsEl = document.getElementById('items');
+    document.getElementById('say').addEventListener('click', () => speak(phrase));
+
+    document.querySelectorAll('.home').forEach((h) => {
+      // тап по месту — услышать, как оно называется (тем, кто ещё не читает подпись)
+      h.addEventListener('click', () => speak(HOMES.find((x) => x.id === h.dataset.home).name));
+    });
+
+    function startRound() {
+      done = false;
+      placed = 0;
+      const batch = shuffle(
+        HOMES.flatMap((h) => left[h.id].splice(0, PLAN[h.id][round])),
+      );
+
+      itemsEl.innerHTML = '';
+      batch.forEach((a) => {
+        const el = document.createElement('button');
+        el.className = 'basket-item';
+        el.textContent = a.e;
+        el.setAttribute('aria-label', a.name);
+        makeDraggable(el, {
+          onDrop: (target, el) => {
+            if (!target || done) return; // бросили мимо — молча вернёмся
+            if (target.dataset.home !== a.home) {
+              playSound('fail');
+              return;
+            }
+            playSound('pop');
+            flyHome(el, target, a);
+            placed++;
+            if (placed === batch.length) {
+              done = true;
+              playSound('success');
+              round++;
+              setTimeout(() => {
+                round >= ROUNDS ? showWin({ onAgain: restart }) : startRound();
+              }, 1000);
+            }
+            return true; // зверь улетел к себе домой — на место его не возвращаем
+          },
+        });
+        itemsEl.appendChild(el);
+      });
+      Anim.pop(itemsEl.children, { stagger: 0.08 });
+    }
+
+    // Зверь летит в свой домик, уменьшаясь, и остаётся там маленьким — место «заселяется»
+    function flyHome(el, home, a) {
+      const from = el.getBoundingClientRect();
+      const pile = home.querySelector('.home__pile');
+      const to = pile.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const land = () => {
+        el.remove();
+        const mini = document.createElement('span');
+        mini.textContent = a.e;
+        pile.appendChild(mini);
+        const r = home.getBoundingClientRect();
+        FX.sparks(r.left + r.width / 2, r.top + r.height * 0.55, 10);
+        Rounds.next(home);
+        speak(a.name);
+      };
+      if (!window.gsap) {
+        land();
+        return;
+      }
+      el.style.position = 'relative';
+      el.style.zIndex = '30';
+      gsap.to(el, { x: '+=' + dx, y: '+=' + dy, scale: 0.4, duration: 0.38, ease: 'power2.in', onComplete: land });
+    }
+
+    function restart() {
+      round = 0;
+      document.querySelectorAll('.home__pile').forEach((p) => (p.innerHTML = ''));
+      // каждый раз новый порядок зверей
+      left = {};
+      HOMES.forEach((h) => (left[h.id] = shuffle(ANIMALS.filter((a) => a.home === h.id))));
+      Rounds.show(TOTAL); // звезда за каждого зверя, нашедшего дом
+      startRound();
+    }
+
+    // старт по кнопке: её нажатие разблокирует озвучку на iOS
+    showStart({ emoji: '🏡', title: 'Кто где живёт?', label: '▶ Играть',
+      onStart: () => { speak(phrase); restart(); } });
+  </script>
+</body>
+</html>

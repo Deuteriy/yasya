@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="../../css/style.css" />
+  <title>Наряди ёлку</title>
+</head>
+<body data-game="tree" data-scene="night" data-snow>
+  <main class="game">
+    <div class="game__top">
+      <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
+    </div>
+    <h1 class="game__task">Наряди ёлку</h1>
+    <div class="game__stage">
+      <div class="tree-wrap">
+        <div class="tree-area">
+          <!-- вся ёлка — место, куда вешают игрушки -->
+          <div class="tree drop-target" id="tree">
+            <svg viewBox="0 0 300 400" aria-hidden="true">
+              <rect class="tree__trunk" x="134" y="316" width="32" height="58" rx="10"/>
+              <path class="tree__layer tree__layer--3" d="M150 170 L262 330 L38 330 Z"/>
+              <path class="tree__layer tree__layer--2" d="M150 95 L232 235 L68 235 Z"/>
+              <path class="tree__layer tree__layer--1" d="M150 30 L206 150 L94 150 Z"/>
+              <g class="tree__wire">
+                <path d="M98 138 Q150 182 202 138"/>
+                <path d="M74 226 Q150 292 226 226"/>
+                <path d="M60 306 Q150 344 240 306"/>
+              </g>
+              <g class="tree__bulbs" id="bulbs"></g>
+            </svg>
+            <div class="tree-deco" id="deco"></div>
+            <!-- макушка: сюда ставится звезда -->
+            <div class="tree-top drop-target" id="top"><span id="topstar" hidden>⭐</span></div>
+          </div>
+        </div>
+        <div class="tree-tray" id="tray"></div>
+      </div>
+    </div>
+  </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
+  <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
+  <script>
+    // Свободная игра: игрушки из лотка вешаются на ёлку куда хочешь, лоток не
+    // пустеет. Цель — звезда на макушку: она открывается, когда повешено
+    // несколько игрушек, и с ней ёлка загорается.
+    const DECOR = ['🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '🔔', '🎁', '🍬', '🧦', '❄️', '🦌', '🎀'];
+    const STAR_AFTER = 3; // столько игрушек — и звезда на макушку открывается
+    const BULB_COLORS = ['#ff5a5f', '#ffd93d', '#4d96ff', '#6bcb77', '#ff8fc7'];
+
+    const treeEl = document.getElementById('tree');
+    const decoEl = document.getElementById('deco');
+    const topEl = document.getElementById('top');
+    const topStar = document.getElementById('topstar');
+    const trayEl = document.getElementById('tray');
+    let placed = 0;
+    let unlocked = false;
+    let finished = false;
+    let starBtn = null;
+    let dots = [];
+
+    // ===== Гирлянда: лампочки вдоль трёх провисающих нитей =====
+    // Точка квадратичной кривой Безье
+    const bez = (p0, p1, p2, t) => {
+      const u = 1 - t;
+      return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]];
+    };
+    (function makeBulbs() {
+      const g = document.getElementById('bulbs');
+      const wires = [[[98, 138], [150, 182], [202, 138]], [[74, 226], [150, 292], [226, 226]], [[60, 306], [150, 344], [240, 306]]];
+      let i = 0;
+      wires.forEach((w) => {
+        [0.1, 0.3, 0.5, 0.7, 0.9].forEach((t) => {
+          const [x, y] = bez(...w, t);
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('cx', x.toFixed(1));
+          c.setAttribute('cy', y.toFixed(1));
+          c.setAttribute('r', '7');
+          c.setAttribute('class', 'bulb'); // у SVG-элемента className только для чтения
+          c.style.setProperty('--c', BULB_COLORS[i % BULB_COLORS.length]);
+          c.style.setProperty('--t', (i % 5) * 0.24 + 's');
+          g.appendChild(c);
+          i++;
+        });
+      });
+    })();
+
+    // ===== Лоток =====
+    function makePick(emoji, isStar) {
+      const b = document.createElement('button');
+      b.className = 'deco-pick' + (isStar ? ' deco-pick--star' : '');
+      b.setAttribute('aria-label', isStar ? 'звезда на макушку' : 'игрушка');
+      let grab = null; // где взяли — туда и повесим
+      b.addEventListener('pointerdown', (e) => (grab = { x: e.clientX, y: e.clientY }));
+      if (isStar) {
+        // под запертой звездой — три точки: сколько игрушек уже повешено
+        b.innerHTML = `<span>⭐</span><small class="deco-dots"><i></i><i></i><i></i></small>`;
+        dots = [...b.querySelectorAll('i')];
+        b.addEventListener('click', () => {
+          if (unlocked || finished) return;
+          playSound('pop');
+          Anim.wiggle(b, 8);
+        });
+      } else {
+        b.textContent = emoji;
+      }
+      makeDraggable(b, {
+        canDrag: () => !finished && (!isStar || unlocked),
+        onDrop: (target, el, { dx, dy }) => {
+          if (!target) return; // бросили мимо — молча вернёмся
+          const x = grab.x + dx;
+          const y = grab.y + dy;
+          return isStar ? dropStar(target, x, y) : hang(target.closest('.tree'), x, y, emoji, el);
+        },
+      });
+      return b;
+    }
+
+    // Игрушка остаётся на ёлке там, где её отпустили
+    function hang(box, x, y, emoji, el) {
+      if (!box) return;
+      const r = box.getBoundingClientRect();
+      const d = document.createElement('span');
+      d.className = 'deco';
+      d.textContent = emoji;
+      d.style.left = Math.min(94, Math.max(6, ((x - r.left) / r.width) * 100)) + '%';
+      d.style.top = Math.min(95, Math.max(10, ((y - r.top) / r.height) * 100)) + '%';
+      decoEl.appendChild(d);
+      FX.sparks(x, y, 10);
+      playSound('pop');
+      // игрушку в лотке никто не забирал — она просто возвращается на место
+      el.style.transition = 'transform .2s ease';
+      el.style.transform = '';
+      setTimeout(() => (el.style.transition = ''), 250);
+      placed++;
+      if (!unlocked && placed <= dots.length) dots[placed - 1].classList.add('on');
+      if (!unlocked && placed >= STAR_AFTER) unlockStar();
+      return true;
+    }
+
+    function unlockStar() {
+      unlocked = true;
+      starBtn.classList.add('is-ready');
+      topEl.classList.add('is-ready');
+      const r = starBtn.getBoundingClientRect();
+      FX.sparks(r.left + r.width / 2, r.top + r.height / 2, 14);
+      playSound('star', 4);
+    }
+
+    // Звезда встаёт на макушку — ёлка загорается
+    function dropStar(target, x, y) {
+      if (target !== topEl) {
+        Anim.pulse(topEl); // не туда — показываем, где её место
+        return;
+      }
+      finished = true;
+      starBtn.hidden = true;
+      topEl.classList.add('is-set');
+      topStar.hidden = false;
+      FX.sparks(x, y, 16);
+      treeEl.classList.add('is-lit');
+      FX.confetti();
+      FX.starRain();
+      jingle();
+      // даём полюбоваться огоньками — и праздник, как в остальных играх
+      setTimeout(() => {
+        speak('Ух ты, красота!');
+        showWin({ onAgain: reset });
+      }, 3000);
+      return true;
+    }
+
+    // «Jingle Bells» — первые две фразы, колокольчиками (мелодия в общественном достоянии)
+    function jingle() {
+      if (!Settings.soundOn()) return;
+      ensureAudio().then((c) => {
+        const out = getBus(c);
+        const release = Music.duck();
+        // «джин-гл белс» — три ноты одной высоты: четверть с точкой, шестнадцатая, четверть
+        const tune = [0.75, 0.25, 1, 0.75, 0.25, 1];
+        const beat = 0.45;
+        let t = c.currentTime + 0.05;
+        tune.forEach((d) => {
+          bell(c, out, 329.63, t, 0.9, 0.24);
+          t += d * beat;
+        });
+        setTimeout(release, (t - c.currentTime + 0.9) * 1000);
+      }).catch(() => {});
+    }
+
+    function reset() {
+      placed = 0;
+      unlocked = false;
+      finished = false;
+      decoEl.innerHTML = '';
+      treeEl.classList.remove('is-lit');
+      topEl.classList.remove('is-set', 'is-ready');
+      topStar.hidden = true;
+      starBtn.hidden = false;
+      starBtn.classList.remove('is-ready');
+      dots.forEach((d) => d.classList.remove('on'));
+    }
+
+    DECOR.forEach((e) => trayEl.appendChild(makePick(e, false)));
+    starBtn = makePick('⭐', true);
+    trayEl.appendChild(starBtn);
+
+    // Ночь со снегопадом — ёлка новогодняя в любое время года
+    FX.setWeather('snow');
+
+    showStart({ emoji: '🎄', title: 'Наряди ёлку', label: '▶ Наряжать', onStart: () => speak('Наряди ёлку') });
+  </script>
+</body>
+</html>

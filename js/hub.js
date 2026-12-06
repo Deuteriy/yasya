@@ -5,6 +5,9 @@ const tiles = document.querySelectorAll('.tile');
 // Плитки появляются по очереди; на сыгранных играх — сколько раз прошли
 tiles.forEach((tile, i) => {
   tile.style.animationDelay = 0.05 + i * 0.045 + 's';
+  // Появилась — анимация снята. Иначе «привет» из fx.js (класс .fx-busy на миг
+  // отключает анимацию) заставил бы плитку выскочить заново — каждые пару секунд.
+  tile.addEventListener('animationend', () => (tile.style.animation = 'none'), { once: true });
   const wins = Progress.get(tile.dataset.game, 'wins');
   if (wins > 0) {
     const badge = document.createElement('span');

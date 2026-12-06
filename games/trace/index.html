@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="../../assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="../../css/style.css" />
+  <title>Обводка</title>
+</head>
+<body data-game="trace" data-scene="room">
+  <main class="game">
+    <div class="game__top">
+      <a class="game__home" href="../../index.html" aria-label="Домой">🏠</a>
+      <button class="game__speak" id="mode" aria-label="Буквы">🔤</button>
+    </div>
+    <h1 class="game__task" id="task"></h1>
+    <div class="game__stage">
+      <div class="trace-wrap" id="wrap">
+        <canvas id="cv"></canvas>
+        <!-- зелёный старт: сюда ставим пальчик -->
+        <div class="trace-go" id="go" hidden></div>
+      </div>
+    </div>
+  </main>
+  <script src="../../assets/vendor/gsap.min.js"></script>
+  <script src="../../js/core.js"></script>
+  <script src="../../js/fx.js"></script>
+  <script>
+    // Подготовка руки к письму: палец ведётся по широкой дорожке от зелёного
+    // старта к красному финишу. Потом — буквы: та же дорожка, но по штрихам буквы.
+    //
+    // Как считается прогресс: линия — цепочка точек с равным шагом. Палец
+    // продвигает «пройденную» точку только если он рядом с линией (TOL) и только
+    // недалеко вперёд (AHEAD). Так нельзя ни срезать, ни ткнуть в конец:
+    // дорожка проходится целиком, от старта.
+
+    const STEP_LEN = 0.012; // шаг точек вдоль линии (в долях холста)
+    const TOL = 0.085;      // насколько палец может отойти от линии
+    const AHEAD = 6;        // на сколько точек можно продвинуться за одно движение
+    const BACK = 40;        // насколько точек можно вернуться, не потеряв прогресс
+    const IDLE = 5000;      // мс без прогресса — карандаш покажет, как вести
+
+    // Точки через равные промежутки вдоль ломаной
+    function resample(src) {
+      const cum = [0];
+      for (let i = 1; i < src.length; i++) {
+        cum.push(cum[i - 1] + Math.hypot(src[i][0] - src[i - 1][0], src[i][1] - src[i - 1][1]));
+      }
+      const total = cum[cum.length - 1];
+      const n = Math.max(2, Math.round(total / STEP_LEN));
+      const out = [];
+      let j = 0;
+      for (let k = 0; k < n; k++) {
+        const d = (total * k) / n;
+        while (j < cum.length - 2 && cum[j + 1] < d) j++;
+        const t = (d - cum[j]) / (cum[j + 1] - cum[j] || 1);
+        out.push([src[j][0] + (src[j + 1][0] - src[j][0]) * t, src[j][1] + (src[j + 1][1] - src[j][1]) * t]);
+      }
+      out.push([...src[src.length - 1]]);
+      return out;
+    }
+
+    const line = (a, b) => resample([a, b]);
+    const curve = (fn, n = 140) => resample(Array.from({ length: n + 1 }, (_, k) => fn(k / n)));
+
+    // ===== Дорожки: от простой к хитрой =====
+    const PATHS = [
+      { name: 'прямая', pts: line([0.1, 0.5], [0.9, 0.5]) },
+      { name: 'волна', pts: curve((t) => [0.08 + 0.84 * t, 0.5 + 0.2 * Math.sin(t * Math.PI * 4)]) },
+      { name: 'зигзаг', pts: resample([[0.1, 0.7], [0.27, 0.3], [0.44, 0.7], [0.61, 0.3], [0.78, 0.7], [0.9, 0.42]]) },
+      { name: 'горка', pts: curve((t) => {
+        const a = Math.PI * (1 - t);
+        return [0.5 + 0.38 * Math.cos(a), 0.74 - 0.42 * Math.sin(a)];
+      }) },
+      // прямая с петлёй: стрелочка сворачивает вверх, описывает круг и катится дальше
+      { name: 'петля', pts: resample([
+        [0.1, 0.6], [0.5, 0.6],
+        ...curve((t) => {
+          const a = (Math.PI / 2) * (1 - 4 * t); // полный оборот по часовой
+          return [0.5 + 0.14 * Math.cos(a), 0.46 + 0.14 * Math.sin(a)];
+        }, 90),
+        [0.5, 0.6], [0.9, 0.6],
+      ]) },
+      { name: 'круг', pts: curve((t) => {
+        const a = -Math.PI / 2 - t * Math.PI * 2; // против часовой — как пишут «О»
+        return [0.5 + 0.33 * Math.cos(a), 0.5 + 0.33 * Math.sin(a)];
+      }, 200) },
+    ];
+
+    // ===== Буквы: печатные, по штрихам — каждый штрих ведётся в свою сторону =====
+    const arc = (cx, cy, rx, ry, from, to, n = 70) =>
+      Array.from({ length: n + 1 }, (_, k) => {
+        const a = from + ((to - from) * k) / n;
+        return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+      });
+    const LETTERS = {
+      // овалы «О» и «С» ведутся против часовой стрелки — как учат писать
+      А: [[[0.5, 0.1], [0.14, 0.9]], [[0.5, 0.1], [0.86, 0.9]], [[0.26, 0.62], [0.74, 0.62]]],
+      Г: [[[0.18, 0.1], [0.18, 0.9]], [[0.18, 0.1], [0.86, 0.1]]],
+      Е: [[[0.16, 0.1], [0.16, 0.9]], [[0.16, 0.1], [0.84, 0.1]], [[0.16, 0.5], [0.8, 0.5]], [[0.16, 0.9], [0.84, 0.9]]],
+      И: [[[0.16, 0.1], [0.16, 0.9]], [[0.84, 0.1], [0.84, 0.9]], [[0.16, 0.1], [0.84, 0.1]]],
+      К: [[[0.18, 0.1], [0.18, 0.9]], [[0.2, 0.52], [0.82, 0.1]], [[0.2, 0.52], [0.84, 0.9]]],
+      Л: [[[0.14, 0.9], [0.32, 0.1]], [[0.32, 0.1], [0.46, 0.34], [0.62, 0.6], [0.86, 0.9]]],
+      М: [[[0.14, 0.1], [0.14, 0.9]], [[0.86, 0.1], [0.86, 0.9]], [[0.14, 0.1], [0.5, 0.62], [0.86, 0.1]]],
+      Н: [[[0.16, 0.1], [0.16, 0.9]], [[0.84, 0.1], [0.84, 0.9]], [[0.16, 0.5], [0.84, 0.5]]],
+      О: [arc(0.5, 0.5, 0.34, 0.4, -Math.PI / 2, (-5 * Math.PI) / 2)],
+      П: [[[0.16, 0.1], [0.16, 0.9]], [[0.84, 0.1], [0.84, 0.9]], [[0.16, 0.1], [0.84, 0.1]]],
+      Р: [[[0.18, 0.1], [0.18, 0.9]], arc(0.18, 0.3, 0.5, 0.2, -Math.PI / 2, Math.PI / 2)],
+      С: [arc(0.52, 0.5, 0.36, 0.4, (-55 * Math.PI) / 180, (-305 * Math.PI) / 180)],
+      Т: [[[0.14, 0.1], [0.86, 0.1]], [[0.5, 0.1], [0.5, 0.9]]],
+      Х: [[[0.14, 0.1], [0.86, 0.9]], [[0.86, 0.1], [0.14, 0.9]]],
+      Ш: [[[0.14, 0.1], [0.14, 0.9]], [[0.5, 0.1], [0.5, 0.9]], [[0.86, 0.1], [0.86, 0.9]], [[0.14, 0.9], [0.86, 0.9]]],
+    };
+    // Звук буквы — готовая запись, как в «Азбуке»
+    const letterWav = (l) => `../../assets/abc/${l}.wav`;
+
+    const COL = { track: '#f6ead6', dash: '#c9b79f', paint: '#ff9f43', done: '#6bcb77', finish: '#ff5a5f' };
+    const QUIZ_ROUNDS = 5;
+
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const wrap = document.getElementById('wrap');
+    const goEl = document.getElementById('go');
+    const taskEl = document.getElementById('task');
+    const modeBtn = document.getElementById('mode');
+
+    let mode = 'paths';   // paths | letters
+    let shape = null;     // { strokes: [[x,y]…], band } — то, что сейчас обводим
+    let si = 0;           // какой штрих ведём
+    let prog = 0;         // до какой точки штриха дошли
+    let done = false;     // фигура обведена целиком
+    let S = 0;            // размер холста в CSS-пикселях
+    let down = false;     // палец на холсте
+    let step = 0;         // какая дорожка / буква по счёту
+    let letters = [];
+    let hintT = 0;        // таймер подсказки
+    let demoK = null;     // где карандаш-подсказка (0..1) или null
+    let demoT0 = 0;
+    let demoDur = 1;
+
+    function fit() {
+      const r = cv.getBoundingClientRect();
+      if (!r.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      S = r.width;
+      cv.width = Math.round(r.width * dpr);
+      cv.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    new ResizeObserver(fit).observe(wrap);
+
+    function tracePath(pts, from = 0, to = pts.length) {
+      ctx.beginPath();
+      ctx.moveTo(pts[from][0] * S, pts[from][1] * S);
+      for (let i = from + 1; i < to; i++) ctx.lineTo(pts[i][0] * S, pts[i][1] * S);
+    }
+
+    function draw() {
+      if (!S || !shape) return;
+      ctx.clearRect(0, 0, S, S);
+      const w = shape.band * S; // половина ширины дорожки
+      const strokes = shape.strokes;
+      ctx.lineCap = ctx.lineJoin = 'round';
+
+      // сама дорожка; пройденные штрихи зелёные
+      strokes.forEach((pts, i) => {
+        ctx.strokeStyle = done || i < si ? COL.done : COL.track;
+        ctx.lineWidth = w * 2;
+        tracePath(pts);
+        ctx.stroke();
+      });
+      if (done) return;
+
+      // точки посередине — по ним и вести (короткий штрих круглым торцом = точка)
+      ctx.setLineDash([S * 0.004, S * 0.05]);
+      ctx.strokeStyle = COL.dash;
+      ctx.lineWidth = S * 0.02;
+      for (let i = si; i < strokes.length; i++) {
+        tracePath(strokes[i]);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // пройденный кусок текущего штриха закрашивается
+      const pts = strokes[si];
+      if (prog > 0) {
+        ctx.strokeStyle = COL.paint;
+        ctx.lineWidth = w * 2;
+        tracePath(pts, 0, prog + 1);
+        ctx.stroke();
+      }
+
+      // финиш — красное колечко в конце последнего штриха
+      const last = strokes[strokes.length - 1];
+      const end = last[last.length - 1];
+      ctx.strokeStyle = COL.finish;
+      ctx.lineWidth = S * 0.014;
+      ctx.beginPath();
+      ctx.arc(end[0] * S, end[1] * S, S * 0.05, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // карандаш-подсказка едет по оставшемуся пути
+      if (demoK !== null) {
+        const k = Math.min(pts.length - 1, prog + Math.round((pts.length - 1 - prog) * demoK));
+        ctx.font = Math.round(S * 0.15) + 'px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✏️', pts[k][0] * S, pts[k][1] * S);
+      }
+    }
+
+    // Зелёный старт — под началом текущего штриха
+    function placeGo() {
+      const p = shape.strokes[si][0];
+      goEl.hidden = false;
+      goEl.style.left = p[0] * 100 + '%';
+      goEl.style.top = p[1] * 100 + '%';
+    }
+
+    // ===== Подсказка: долго нет прогресса — карандаш проедет остаток штриха =====
+    let demoOn = false;   // идёт показ
+    let armedAt = 0;
+    function armHint() {
+      // прогресс приходит десятки раз в секунду — не пересоздаём таймер на каждом
+      const t = performance.now();
+      if (t - armedAt < 400) return;
+      armedAt = t;
+      clearTimeout(hintT);
+      demoK = null;
+      demoOn = false;
+      hintT = setTimeout(() => {
+        if (down || !shape || done) return armHint();
+        demoOn = true;
+        demoT0 = performance.now();
+        const rest = (shape.strokes[si].length - prog) * STEP_LEN;
+        demoDur = Math.max(900, Math.min(2600, rest * 3200));
+        requestAnimationFrame(demoLoop);
+      }, IDLE);
+    }
+    function demoLoop(now) {
+      const k = (now - demoT0) / demoDur;
+      if (k >= 1 || down || !demoOn || !shape || done) {
+        demoK = null;
+        demoOn = false;
+        draw();
+        if (!down && shape && !done) {
+          armedAt = 0;
+          armHint();
+        }
+        return;
+      }
+      demoK = k;
+      draw();
+      requestAnimationFrame(demoLoop);
+    }
+
+    // ===== Прогресс =====
+    let lastTick = 0;
+    function tick() {
+      // тихие короткие нотки, всё выше: палец «едет» по дорожке и это слышно
+      const t = performance.now();
+      if (t - lastTick < 70 || !Settings.soundOn()) return;
+      lastTick = t;
+      ensureAudio().then((c) => {
+        bell(c, getBus(c), 520 + 520 * (prog / shape.strokes[si].length), c.currentTime + 0.005, 0.18, 0.07);
+      }).catch(() => {});
+    }
+
+    function feed(p) {
+      if (!shape || done) return;
+      const pts = shape.strokes[si];
+      // ищем ближайшую точку только рядом с текущим местом — не по всей линии
+      let best = -1;
+      let bd = TOL;
+      const from = Math.max(0, prog - BACK);
+      const to = Math.min(pts.length - 1, prog + AHEAD);
+      for (let k = from; k <= to; k++) {
+        const d = Math.hypot(pts[k][0] - p[0], pts[k][1] - p[1]);
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+      if (best <= prog) return;
+      prog = best;
+      armHint();
+      tick();
+      // до последних двух точек не требуем: палец у финиша и так доехал
+      if (prog >= pts.length - 3) prog = pts.length - 1;
+      draw();
+      if (prog >= pts.length - 1) strokeDone();
+    }
+
+    function strokeDone() {
+      const strokes = shape.strokes;
+      if (si < strokes.length - 1) {
+        // в букве ещё есть штрихи — старт переезжает к следующему
+        playSound('pop');
+        si++;
+        prog = 0;
+        placeGo();
+        armHint();
+        draw();
+        return;
+      }
+      done = true;
+      goEl.hidden = true;
+      clearTimeout(hintT);
+      demoK = null;
+      draw();
+      playSound('success');
+      // искры вдоль фигуры
+      const r = cv.getBoundingClientRect();
+      strokes.flat().filter((_, i) => i % 12 === 0).forEach((q, i) => {
+        setTimeout(() => FX.sparks(r.left + q[0] * r.width, r.top + q[1] * r.height, 5), i * 18);
+      });
+      Rounds.next(cv);
+      step++;
+      setTimeout(() => {
+        if (mode === 'paths') {
+          step >= PATHS.length ? showWin({ onAgain: startPaths }) : load([PATHS[step].pts], 0.065);
+        } else {
+          step >= QUIZ_ROUNDS ? showWin({ onAgain: startLetters }) : nextLetter();
+        }
+      }, 1100);
+    }
+
+    function load(strokes, band) {
+      shape = { strokes, band };
+      si = 0;
+      prog = 0;
+      done = false;
+      placeGo();
+      draw();
+      armHint();
+    }
+
+    function startPaths() {
+      mode = 'paths';
+      step = 0;
+      modeBtn.textContent = '🔤';
+      modeBtn.setAttribute('aria-label', 'Буквы');
+      taskEl.textContent = 'Проведи по дорожке';
+      Rounds.show(PATHS.length); // звезда за каждую дорожку
+      speak('Проведи пальчиком по дорожке');
+      load([PATHS[0].pts], 0.065);
+    }
+
+    function nextLetter() {
+      const l = letters[step];
+      taskEl.textContent = `Буква «${l}»`;
+      // задание звучит записью самой буквы — как в «Азбуке»
+      playSeq(letterWav(l), null, 5000);
+      load(LETTERS[l].map(resample), 0.07);
+    }
+
+    function startLetters() {
+      mode = 'letters';
+      step = 0;
+      letters = shuffle(Object.keys(LETTERS)).slice(0, QUIZ_ROUNDS);
+      modeBtn.textContent = '🚗';
+      modeBtn.setAttribute('aria-label', 'Дорожки');
+      Rounds.show(QUIZ_ROUNDS); // звезда за каждую букву
+      speak('Обведи букву');
+      nextLetter();
+    }
+
+    modeBtn.addEventListener('click', () => {
+      playSound('pop');
+      mode === 'paths' ? startLetters() : startPaths();
+    });
+
+    const norm = (e) => {
+      const r = cv.getBoundingClientRect();
+      return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      down = true;
+      clearTimeout(hintT); // палец на холсте — подсказка не нужна
+      demoK = null;
+      try { cv.setPointerCapture(e.pointerId); } catch {}
+      feed(norm(e));
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!down) return; // ведём только при нажатом пальце
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of evs) feed(norm(ev));
+    });
+    const up = () => {
+      if (down) armHint();
+      down = false;
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+
+    // старт по кнопке: её нажатие разблокирует озвучку на iOS
+    showStart({ emoji: '✏️', title: 'Обводка', label: '▶ Играть', onStart: startPaths });
+  </script>
+</body>
+</html>

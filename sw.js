@@ -1,5 +1,5 @@
 // Service Worker: кэшируем приложение целиком — офлайн-работа на iPad
-const CACHE = 'yasya-v16';
+const CACHE = 'yasya-v17';
 // список озвучек (assets/voice/*.mp3) — генерируется voicegen/batch_yasya.py
 importScripts('./assets/voice/manifest.js');
 // Пути относительные: приложение живёт в подкаталоге на GitHub Pages
@@ -54,8 +54,15 @@ const ASSETS = [
   './games/piano/index.html',
   './games/abc/index.html',
   './games/stickers/index.html',
+  './games/shapes/index.html',
+  './games/emotions/index.html',
+  './games/missing/index.html',
+  './games/homes/index.html',
+  './games/trace/index.html',
+  './games/tree/index.html',
   // Звуки букв (assets/abc/*.wav) сюда НЕ кладём: они догружаются при
   // первом открытии Азбуки (см. прогрев в games/abc) и кэшируются на лету.
+  // «Обводка» в режиме букв берёт те же записи.
   './assets/voice/manifest.js',
   ...VOICE_FILES,
 ];
